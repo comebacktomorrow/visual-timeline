@@ -194,18 +194,22 @@ audit fixes as their own commit (they can ride on a dependency PR, since
 separate PRs would conflict on the lockfile anyway).
 
 If no fixed release exists at all, the catalog validator will fail the
-submission whatever we accept: since 0.49.16 it ignores `osv-scanner.toml`
-and scans with its own configuration. So the advisory has to leave the
+submission whatever we accept: since 0.49.16 it scans with its own
+configuration, not ours. So the advisory has to leave the
 lockfile, by an upstream fix (the package itself, or the scaffold dropping
 it; check `@grafana/create-plugin`'s release notes) or by removing the
-dependency. `osv-scanner.toml` still lists advisories that CI's own gate
+dependency. `.github/audit-accept.toml` lists advisories that CI's own gate
 (`.github/scripts/audit-gate.mjs`) accepts, with an `ignoreUntil` about
 three months out and the reason, so main stays green while that happens.
 Remove the entry as soon as the advisory is gone.
 
-The release workflow's validator is pinned by the build action (0.49.13),
-which still honoured `osv-scanner.toml`, so its run can pass where the
-latest fails. Run the latest before submitting.
+The accept list was `osv-scanner.toml` at the repository root until
+December 2026. The validator looks for that name and warned "osv-scanner.toml
+is ignored" on every submission, even with nothing in it, so it moved to
+`.github/audit-accept.toml`, where the validator doesn't look. Older
+validators (0.49.13 and before) did honour `osv-scanner.toml`, so a release
+built before the move could pass there and fail the latest; run the latest
+before submitting.
 
 Example, October 2026: `braces` (CVE-2026-93687) had no fix and came in only
 through the scaffold's dev-mode ESLint plugin. CI accepted it, but the
@@ -325,15 +329,15 @@ As of **2026-10-16**:
 | Pin: `overrides.source-map-js ^1.2.2` | floor under a dev-only high (CVE-2026-93749, osv only; not yet in `npm audit`) reached through `postcss`, `sass` and `imports-loader`, whose ranges still allow 1.2.1 | drop once they require ≥1.2.2 themselves |
 | React | 19 (dev only), since 2026-09-25 | — |
 | `GH_PAT_TOKEN` | regenerated 2026-10-16, expires **2027-01-14** | regenerate before then; `pat-expiry.yml` opens an issue 14 days ahead |
-| Open advisories | no highs, and nothing accepted in `osv-scanner.toml`. Two moderates (`npm audit` counts 23 entries with their dependents): `react-router` under `@grafana/ui`, and `sprintf-js`, dev only through Jest's coverage tooling | `react-router` needs an `@grafana` major; both are below the validator's and CI's high bar, so leave them |
+| Open advisories | no highs, and nothing accepted in `.github/audit-accept.toml`. Two moderates (`npm audit` counts 23 entries with their dependents): `react-router` under `@grafana/ui`, and `sprintf-js`, dev only through Jest's coverage tooling | `react-router` needs an `@grafana` major; both are below the validator's and CI's high bar, so leave them |
 
 ## Checks that watch for this between passes
 
 `.github/workflows/project-checks.yml` runs on every PR, on pushes to main and weekly:
 
 - **Advisories:** `.github/scripts/audit-gate.mjs` runs `npm audit` and fails on any high or critical
-  advisory that `osv-scanner.toml` hasn't accepted (or whose acceptance has expired), the same threshold
-  and the same ignore list as the catalog validator. The weekly run catches advisories published against an unchanged
+  advisory that `.github/audit-accept.toml` hasn't accepted (or whose acceptance has expired), the same threshold
+  as the catalog validator (which doesn't read the accept list). The weekly run catches advisories published against an unchanged
   lockfile. GitHub's Dependabot alerts and security updates are also on, so a fix PR often arrives on its own.
 - **vt-core.js drift:** fails if the committed `web/vt-core.js` isn't what `npm run build:web` produces.
 - **Worker tests:** `cd worker && npm test`, contract tests against an in-memory R2.

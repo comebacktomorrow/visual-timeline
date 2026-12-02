@@ -253,6 +253,17 @@
   - **Self-host:** ports bind to 127.0.0.1 unless `VT_BIND` and
     `GRAFANA_BIND` are set, and an empty secret stops the stack from
     starting.
+- Live polls skip their ticks while the browser tab is hidden, and catch
+  up on the first tick after it shows again.
+- A grid tile too narrow for its header chips hides them instead of
+  showing stubs ("s…"): a tag cut off first, then a site chip ellipsised
+  under 40 px. The zone chip always stays.
+- **Self-host:** the backend runs as the unprivileged `node` user. It
+  starts as root only to hand the frames volume (one made by an earlier
+  version holds root's files) and a copy of `.env` to it.
+- CI's advisory accept list moved from `osv-scanner.toml` to
+  `.github/audit-accept.toml`, so the catalog validator stops warning that
+  `osv-scanner.toml` is ignored.
 
 ## 1.2.3 (2026-10-16)
 
