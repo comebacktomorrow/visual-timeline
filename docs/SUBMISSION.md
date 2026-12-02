@@ -6,8 +6,9 @@ completes them, and delete this file once the plugin is published and signed.
 Submitting is the maintainer's call: an agent prepares, the maintainer
 submits.
 
-**State as of 2026-11-12:** 2.0's code and docs are merged (#130 to #158),
-with the pre-release audit's fixes (#167) and dependency updates (#168).
+**State as of 2026-12-02:** 2.0's code and docs are merged (#130 to #158),
+with the pre-release audit's fixes (#167), dependency updates (#168, #180,
+#178) and backlog fixes (#179).
 Video clips (#157, #158) are labelled experimental. 2.0.0-rc.1 is the
 pre-release (section 2).
 Grafana's review declined 1.2.3 because using it meant running this
@@ -29,14 +30,17 @@ frontend-only.
 - **grafana.com is blocked in Claude Code cloud containers.** The validator's
   network checks (org lookup, link checks, the Angular-pattern list) fail
   there. Use the release workflow's validator run (below) or a local machine.
-- **Accepted:** moderate advisories in the react-router chain under
-  `@grafana/ui` (fixing them needs an `@grafana` major), and two dev-tooling
+- **Accepted (CI only):** one high, `react-router` 6.30.6
+  (GHSA-x8j4-g9rr-8j87), only through `@grafana/ui`, with no fixed 6.x
+  release; listed in `.github/audit-accept.toml` until 2027-03-02. The
+  latest validator didn't flag it on 2026-12-02. Also two dev-tooling
   Dependabot alerts dismissed as "tolerable risk, dev tooling only". CI's
   advisory gate is high/critical only, matching the catalog validator.
-- **The latest validator ignores `osv-scanner.toml`,** so nothing can be
-  accepted for the catalog. New advisories land in osv before `npm audit`,
-  so re-run the latest validator right before submitting (see
-  `docs/UPSTREAM-UPDATES.md`, "Security gate").
+- **The validator doesn't read CI's accept list,** so nothing can be
+  accepted for the catalog. New advisories land in osv before `npm audit`
+  (eight arrived between 12 November and 2 December), so re-run the latest
+  validator right before submitting (see `docs/UPSTREAM-UPDATES.md`,
+  "Security gate").
 - **The Grafana API compatibility check is report-only** (since 2.0's M4):
   `useFieldConfig` changed its type in Grafana 13.3.0, which the check flags
   against the 12.0 minimum. The plugin still runs on 12.0 and later: e2e
@@ -87,9 +91,10 @@ The steps for 2.0.0 (for another version, substitute its number):
   - [ ] Run the latest validator too, from a machine that can reach
         grafana.com:
         `npx -y @grafana/plugin-validator@latest -sourceCodeUri https://github.com/comebacktomorrow/visual-timeline/tree/v2.0.0 savvycocoa1919-visualtimeline-app-2.0.0.zip`
-        Expect no errors and the warnings "unsigned plugin" and
-        "osv-scanner.toml is ignored". (With `--cache .cache/npm` the React
-        19 check fails to start; use npm's default cache.)
+        Expect no errors and the one warning "unsigned plugin" (the
+        accept list moved out of `osv-scanner.toml`, so the validator no
+        longer warns that it's ignored). (With `--cache .cache/npm` the
+        React 19 check fails to start; use npm's default cache.)
 - [ ] Check the attestation:
       `gh release download v2.0.0 --pattern '*.zip' && gh attestation verify savvycocoa1919-visualtimeline-app-2.0.0.zip --repo comebacktomorrow/visual-timeline`.
 - [ ] **Replace the draft's release notes**, then **publish** it. The build
