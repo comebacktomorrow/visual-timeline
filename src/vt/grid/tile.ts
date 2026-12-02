@@ -11,6 +11,26 @@ import { playerContext } from '../ui/playerContext';
  * latest frame of a tile, and setShown, which shows every tile at a time
  * (the shared crosshair) or at its latest frame. */
 
+/* A narrow tile's header gives up room in order: the tags (whole chips
+ * only), then the site chip, ellipsised. What's left can be a stub: the
+ * first tag cut off, or a chip ellipsised to under MIN_CHIP_PX ("s…"; its
+ * padding and border alone are 14 px). So the header hides its tags, then
+ * its chips from the last, until nothing shown is a stub. A short chip
+ * shown whole stays. The zone chip shrinks to its offset and always stays.
+ * An unsized header (a hidden panel, or no layout at all) is left as is. */
+export const MIN_CHIP_PX = 40;
+export function fitChips(head: HTMLElement): void {
+  if (head.clientWidth === 0) {return;}
+  // in header order: the site (or chosen) chips, then the tags
+  const parts = [...head.querySelectorAll<HTMLElement>(':scope > .st:not(.tz), :scope > .tags')];
+  for (const p of parts) {p.classList.remove('squeezed');}
+  const isStub = (p: HTMLElement) => p.classList.contains('tags')
+    ? p.clientWidth < ((p.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0)
+    : p.offsetWidth < MIN_CHIP_PX && p.scrollWidth > p.clientWidth;
+  const anyStub = () => parts.some((p) => !p.classList.contains('squeezed') && isStub(p));
+  for (let i = parts.length - 1; i >= 0 && anyStub(); i--) {parts[i].classList.add('squeezed');}
+}
+
 /* one source's tile; its click opens the preview of the frame it shows */
 export function buildTile(s: GridState, decl: SourceDecl, model: SourceModel): Tile {
   const el = document.createElement('div');

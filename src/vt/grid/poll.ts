@@ -3,12 +3,13 @@ import { lastFrame, setShown } from './tile';
 
 /* The grid's live poll (a window that reaches now): every 10 s it fetches
  * each tile's frames since its latest one and, unless a crosshair time is
- * shown, refreshes the "latest" tiles. Sets s.pollTimer; destroy() clears
- * it. */
+ * shown, refreshes the "latest" tiles. A hidden tab skips its ticks; the
+ * first tick after it shows again fetches everything since. Sets
+ * s.pollTimer; destroy() clears it. */
 export function startPoll(s: GridState): void {
   let busy = false;   // a slow tick must not overlap the next
   s.pollTimer = setInterval(async () => {
-    if (busy) {return;}
+    if (busy || document.hidden) {return;}
     busy = true;
     try { await pollOnce(s); } finally { busy = false; }
   }, 10000);

@@ -1,8 +1,8 @@
-// Fails on any high or critical npm advisory that osv-scanner.toml hasn't
-// accepted. The Grafana plugin validator reads the same file, so one list
-// covers both gates.
+// Fails on any high or critical npm advisory that .github/audit-accept.toml
+// (osv-scanner's format) hasn't accepted. The catalog's plugin validator
+// doesn't read it: an advisory accepted here still fails a submission.
 //
-//   node audit-gate.mjs <path to osv-scanner.toml>   (run where package-lock.json is)
+//   node audit-gate.mjs <path to audit-accept.toml>   (run where package-lock.json is)
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
