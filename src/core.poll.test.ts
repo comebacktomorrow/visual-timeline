@@ -66,9 +66,17 @@ describe('live poll', () => {
     expect(slots.length).toBeGreaterThan(slotsAtMount);
     const gaps = slots.filter((el) => el.classList.contains('gap'));
     expect(gaps.length).toBeGreaterThan(3);
-    for (const el of gaps) {
-      expect(el.style.backgroundPosition).toBe(-el.offsetLeft + 'px 0px');
+    // every slot's --at is where it starts, as a fraction of the strip, from
+    // the same spans as its flex-grow: the hatch's one strip-wide pattern
+    // then lines up across slots built at mount and slots the poll added
+    const grow = slots.map((el) => Number(el.style.flexGrow));
+    const total = grow.reduce((a, g) => a + g, 0);
+    let acc = 0;
+    for (const [i, el] of slots.entries()) {
+      expect(Number(el.style.getPropertyValue('--at'))).toBeCloseTo(acc / total, 9);
+      acc += grow[i];
     }
+    for (const el of gaps) {expect(el.style.backgroundPosition).toBe('');}
     inst.destroy();
   });
 
