@@ -8,5 +8,10 @@
 # advisory accepted here still fails a submission. See
 # docs/UPSTREAM-UPDATES.md, "Security gate".
 #
-# No advisories are accepted at the moment. (braces, CVE-2026-93687, was
-# accepted until create-plugin 7.13.0 dropped it from the scaffold.)
+# (braces, CVE-2026-93687, was accepted until create-plugin 7.13.0 dropped
+# it from the scaffold.)
+
+[[IgnoredVulns]]
+id = "GHSA-x8j4-g9rr-8j87"
+ignoreUntil = 2027-03-02
+reason = "react-router 6.30.6, only through @grafana/ui's react-router-dom-v5-compat (latest 6.30.6; no fixed 6.x release). @grafana/ui is external at runtime (Grafana provides it), so the plugin doesn't ship it. The latest catalog validator (checked 2026-12-02) doesn't flag it. Lift when @grafana/ui moves off it."
