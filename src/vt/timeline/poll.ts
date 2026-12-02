@@ -6,14 +6,16 @@ import type { TimelineState } from './state';
  * for the new now (model.refresh): the strip slides along, a promise that
  * comes due turns pending, then dropped, and a frame that makes no promise
  * runs out into no data, all between dashboard refreshes. The strip is
- * re-rendered in place; unchanged cells keep their elements. Sets
+ * re-rendered in place; unchanged cells keep their elements. A hidden tab
+ * (another browser tab in front, a minimised window) skips its ticks; the
+ * first tick after it shows again fetches everything since. Sets
  * s.pollTimer; destroy() clears it. */
 export function startPoll(s: TimelineState): void {
   const steps = s.hosts.map((k) => s.cards[k.id]?.model.step).filter((x): x is number => !!x);
   const minStep = steps.length ? Math.min(...steps) : 60e3;
   let busy = false;   // a slow tick (many sources, slow API) must not overlap the next
   s.pollTimer = setInterval(async () => {
-    if (busy) {return;}
+    if (busy || document.hidden) {return;}
     busy = true;
     try { await pollOnce(s); } finally { busy = false; }
   }, Math.min(minStep, 10000));

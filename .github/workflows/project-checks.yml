@@ -59,9 +59,10 @@ jobs:
       - name: Use npm 11 (matches the npm Dependabot builds lockfiles with)
         run: npm install -g npm@11
       # the catalog validator's osv-scanner fails a submission on any high;
-      # advisories accepted in osv-scanner.toml (dated) pass both gates
+      # advisories accepted in .github/audit-accept.toml (dated) pass this
+      # gate only, not the validator
       - name: Plugin lockfile
-        run: node .github/scripts/audit-gate.mjs osv-scanner.toml
+        run: node .github/scripts/audit-gate.mjs .github/audit-accept.toml
       - name: Worker lockfile (wrangler's tree)
-        run: node ../.github/scripts/audit-gate.mjs ../osv-scanner.toml
+        run: node ../.github/scripts/audit-gate.mjs ../.github/audit-accept.toml
         working-directory: worker

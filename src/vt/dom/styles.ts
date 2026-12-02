@@ -97,6 +97,8 @@ const CSS = `
    first, then the site/location chip (ellipsized), then the zone's city;
    the offset itself always stays */
 .ktl .card-head > .st, .ktl .t-head > .st { min-width:0; overflow:hidden; text-overflow:ellipsis; flex-shrink:10000; }
+/* a grid tile's chip or tags squeezed to a stub ("s…") are hidden instead (fitChips) */
+.ktl .tile .t-head > .st.squeezed, .ktl .tile .t-head > .tags.squeezed { display:none; }
 .ktl .card-head > .st.tz, .ktl .t-head > .st.tz { display:flex; flex-shrink:1; font-variant-numeric:tabular-nums; }
 .ktl .st.tz .tzc { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .ktl .st.tz .tzo { flex:0 0 auto; white-space:pre; }

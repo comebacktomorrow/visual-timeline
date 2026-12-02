@@ -76,6 +76,23 @@ describe('the grid\'s live poll', () => {
     warn.mockRestore();
   });
 
+  test('a hidden tab skips its polls, and catches up once shown', async () => {
+    const backend = backendFor(null);
+    const inst = mountGrid(root, { from: T - 30 * MIN, to: T + 10 * MIN, width: 800, timeZone: 'UTC', backend });
+    await jest.advanceTimersByTimeAsync(2000);
+    const n = backend.asked.length;
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    await jest.advanceTimersByTimeAsync(2 * MIN);
+    expect(backend.asked.length).toBe(n);
+    expect(shownSrc('cam-a')).toBe(`cam-a/${T}.jpg`);
+    hidden.mockReturnValue(false);
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(backend.asked.length).toBeGreaterThan(n);
+    expect(shownSrc('cam-a')).toBe(`cam-a/${T + 2 * MIN}.jpg`);
+    hidden.mockRestore();
+    inst.destroy();
+  });
+
   test('a past window starts no poll', async () => {
     const backend = backendFor(null);
     const inst = mountGrid(root, { from: T - 120 * MIN, to: T - 60 * MIN, width: 800, timeZone: 'UTC', backend });

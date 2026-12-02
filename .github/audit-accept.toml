@@ -4,9 +4,11 @@
 # passes, the advisory fails the gate again and has to be looked at afresh.
 #
 # The catalog's plugin validator does NOT read this file: since 0.49.16 it
-# scans with its own configuration ("osv-scanner.toml is ignored"), so an
-# advisory accepted here still fails a submission. See
-# docs/UPSTREAM-UPDATES.md, "Security gate".
+# scans with its own configuration, so an advisory accepted here still
+# fails a submission. (This file was osv-scanner.toml, at the repository
+# root; there, the validator warned "osv-scanner.toml is ignored" on every
+# submission, even with nothing listed.) The format is still
+# osv-scanner's. See docs/UPSTREAM-UPDATES.md, "Security gate".
 #
 # (braces, CVE-2026-93687, was accepted until create-plugin 7.13.0 dropped
 # it from the scaffold.)

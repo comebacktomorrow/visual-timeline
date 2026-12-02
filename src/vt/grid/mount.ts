@@ -12,7 +12,7 @@ import { playerContext } from '../ui/playerContext';
 import { makeWrapper, q, retireWrapper, revealWrapper } from '../ui/wrapper';
 import type { Backend, MountConfig, MountInstance, MountWindow } from '../types';
 import type { GridState } from './state';
-import { buildTile, setShown } from './tile';
+import { buildTile, fitChips, setShown } from './tile';
 import { startPoll } from './poll';
 
 /* ======================= multiview grid mode =======================
@@ -38,7 +38,7 @@ export function mountGrid(root: HTMLElement, cfg: MountConfig): MountInstance & 
   // the mount's shared state (the fields that change live only here)
   const s: GridState = {
     root, cfg, P, TZ, SPAN, LIVE, backend, wrap,
-    hosts: [], tiles: {}, destroyed: false, pollTimer: null, shownT: null,
+    hosts: [], tiles: {}, destroyed: false, pollTimer: null, chipFit: null, shownT: null,
     pv: makePreview(root, TZ),
     PANEL_TT: zoneTexts(TZ, TZ, false),
   };
@@ -82,6 +82,11 @@ export function mountGrid(root: HTMLElement, cfg: MountConfig): MountInstance & 
     setShown(s, null);
     await revealWrapper(root, wrap);
     if (s.destroyed) {return;}   // torn down during the reveal: no poll to leak
+    // the tiles' header chips, fitted now and whenever the grid's size changes
+    if (typeof ResizeObserver !== 'undefined') {
+      s.chipFit = new ResizeObserver(() => { for (const k of s.hosts) {const h = s.tiles[k.id]?.el.querySelector<HTMLElement>('.t-head'); if (h) {fitChips(h);}} });
+      s.chipFit.observe(wrap);
+    }
 
     if (LIVE) {startPoll(s);}
   })();
@@ -92,6 +97,7 @@ export function mountGrid(root: HTMLElement, cfg: MountConfig): MountInstance & 
     destroy() {
       s.destroyed = true;
       if (s.pollTimer) {clearInterval(s.pollTimer);}
+      s.chipFit?.disconnect();
       s.pv.retire();   // an open preview survives refresh remounts (adopted by the successor)
       retireWrapper(wrap);
     },

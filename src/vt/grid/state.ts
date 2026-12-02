@@ -37,5 +37,6 @@ export interface GridState {
   tiles: Record<string, Tile>;  // by source id
   destroyed: boolean;
   pollTimer: ReturnType<typeof setInterval> | null;
+  chipFit: ResizeObserver | null;   // refits the tiles' header chips as the grid resizes
   shownT: number | null;        // the crosshair time shown, or null for the latest frames
 }
