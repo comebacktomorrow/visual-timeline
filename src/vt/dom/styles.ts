@@ -129,8 +129,10 @@ const CSS = `
    read as a hard black line on any content. An ::after overlay stacks above
    the image instead. Emboss: dark line + light inner edge — each half only
    reads against opposing content, so the seam shades light frames and
-   highlights dark ones. */
-.ktl .strip.sep .slot + .slot::after { content:""; position:absolute; top:0; bottom:0; left:0;
+   highlights dark ones. Only between two frames: an empty slot (gap,
+   pause, pending, beyond the data) is part of one continuous hatch or
+   band, and a line at each of its slots would cut it into tiles. */
+.ktl .strip.sep .slot:not(.gap, .paused, .future, .beyond) + .slot:not(.gap, .paused, .future, .beyond)::after { content:""; position:absolute; top:0; bottom:0; left:0;
   width:1px; background:rgba(0,0,0,.05); box-shadow:1px 0 0 rgba(255,255,255,.12);
   pointer-events:none; z-index:1; }
 .ktl .slot img { position:absolute; top:0; left:50%; transform:translateX(-50%); height:100%; width:auto; }
