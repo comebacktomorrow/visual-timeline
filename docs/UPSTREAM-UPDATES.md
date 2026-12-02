@@ -329,7 +329,7 @@ As of **2026-10-16**:
 | Pin: `overrides.source-map-js ^1.2.2` | floor under a dev-only high (CVE-2026-93749, osv only; not yet in `npm audit`) reached through `postcss`, `sass` and `imports-loader`, whose ranges still allow 1.2.1 | drop once they require ≥1.2.2 themselves |
 | React | 19 (dev only), since 2026-09-25 | — |
 | `GH_PAT_TOKEN` | regenerated 2026-10-16, expires **2027-01-14** | regenerate before then; `pat-expiry.yml` opens an issue 14 days ahead |
-| Open advisories | no highs, and nothing accepted in `.github/audit-accept.toml`. Two moderates (`npm audit` counts 23 entries with their dependents): `react-router` under `@grafana/ui`, and `sprintf-js`, dev only through Jest's coverage tooling | `react-router` needs an `@grafana` major; both are below the validator's and CI's high bar, so leave them |
+| Open advisories | one high, accepted in `.github/audit-accept.toml` until 2027-03-02: `react-router` 6.30.6 (GHSA-x8j4-g9rr-8j87), only through `@grafana/ui`'s `react-router-dom-v5-compat`, with no fixed 6.x release. The latest validator doesn't flag it (checked 2026-12-02). Also the moderate `sprintf-js`, dev only through Jest's coverage tooling. Seven others published in November were fixed in range (#180), with `ws` overridden in the worker, where miniflare pins it | lift the `react-router` entry when `@grafana/ui` moves off it; re-check before the date passes. Drop the worker's `ws` override once miniflare requires ≥8.23.1 |
 
 ## Checks that watch for this between passes
 
