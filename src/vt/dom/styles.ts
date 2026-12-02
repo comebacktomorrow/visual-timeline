@@ -99,9 +99,18 @@ const CSS = `
 .ktl .card-head > .st, .ktl .t-head > .st { min-width:0; overflow:hidden; text-overflow:ellipsis; flex-shrink:10000; }
 /* a grid tile's chip or tags squeezed to a stub ("s…") are hidden instead (fitChips) */
 .ktl .tile .t-head > .st.squeezed, .ktl .tile .t-head > .tags.squeezed { display:none; }
-.ktl .card-head > .st.tz, .ktl .t-head > .st.tz { display:flex; flex-shrink:1; font-variant-numeric:tabular-nums; }
+/* the zone chip floors at its offset: the city's column is minmax(0, max-content),
+   so it adds its whole width to the chip's preferred size and nothing to its
+   min-content size, which min-width then holds the chip to */
+.ktl .card-head > .st.tz, .ktl .t-head > .st.tz { display:grid; grid-template-columns:minmax(0, max-content) auto;
+                      min-width:min-content; flex-shrink:1; font-variant-numeric:tabular-nums; }
 .ktl .st.tz .tzc { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.ktl .st.tz .tzo { flex:0 0 auto; white-space:pre; }
+.ktl .st.tz .tzo { grid-column:2; white-space:pre; }
+.ktl .st.tz .tzc.squeezed { display:none; }
+/* a grid tile's name wider than what the chips leave ellipsises (fitChips sets
+   nm-fit only then); the zone chip shrinks to its offset first */
+.ktl .tile .t-head.nm-fit .nm { flex-shrink:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ktl .tile .t-head.nm-fit > .st.tz { flex-shrink:1000; }
 .ktl .card-head .ft { font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex-shrink:1; }
 .ktl .card-head .ft.stale { color:var(--ktl-off); }
 .ktl .card-head .ft.stale.nodata { color:var(--ktl-dim); }

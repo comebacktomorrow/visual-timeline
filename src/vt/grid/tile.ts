@@ -17,10 +17,19 @@ import { playerContext } from '../ui/playerContext';
  * padding and border alone are 14 px). So the header hides its tags, then
  * its chips from the last, until nothing shown is a stub. A short chip
  * shown whole stays. The zone chip shrinks to its offset and always stays.
- * An unsized header (a hidden panel, or no layout at all) is left as is. */
+ * Last, a name wider than what's left (a long camera id) ellipsises
+ * (nm-fit): only once nothing else can give, so a name that fits is never
+ * cut to make room for a chip. Then the zone's city, if it's down to a
+ * sliver under MIN_CITY_PX (a clipped letter), is hidden too, leaving the
+ * offset. An unsized header (a hidden panel, or no layout at all) is left
+ * as is. */
 export const MIN_CHIP_PX = 40;
+export const MIN_CITY_PX = 16;
 export function fitChips(head: HTMLElement): void {
   if (head.clientWidth === 0) {return;}
+  head.classList.remove('nm-fit');
+  const city = head.querySelector<HTMLElement>(':scope > .st.tz > .tzc');
+  city?.classList.remove('squeezed');
   // in header order: the site (or chosen) chips, then the tags
   const parts = [...head.querySelectorAll<HTMLElement>(':scope > .st:not(.tz), :scope > .tags')];
   for (const p of parts) {p.classList.remove('squeezed');}
@@ -29,6 +38,8 @@ export function fitChips(head: HTMLElement): void {
     : p.offsetWidth < MIN_CHIP_PX && p.scrollWidth > p.clientWidth;
   const anyStub = () => parts.some((p) => !p.classList.contains('squeezed') && isStub(p));
   for (let i = parts.length - 1; i >= 0 && anyStub(); i--) {parts[i].classList.add('squeezed');}
+  if (head.scrollWidth > head.clientWidth) {head.classList.add('nm-fit');}
+  if (city && city.clientWidth < MIN_CITY_PX && city.scrollWidth > city.clientWidth) {city.classList.add('squeezed');}
 }
 
 /* one source's tile; its click opens the preview of the frame it shows */

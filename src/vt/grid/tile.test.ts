@@ -1,4 +1,4 @@
-import { fitChips, MIN_CHIP_PX } from './tile';
+import { fitChips, MIN_CHIP_PX, MIN_CITY_PX } from './tile';
 
 /* fitChips over a header with stubbed widths (jsdom lays nothing out): the
  * site chip and the tags box, as headChips builds them, after the zone
@@ -60,6 +60,40 @@ describe('fitChips', () => {
     wide.querySelector('.st:not(.tz)')!.classList.add('squeezed');
     fitChips(wide);
     expect(hiddenOf(wide)).toEqual([false]);
+  });
+
+  test('a name wider than what is left ellipsises, only once the chips have given way', () => {
+    const fits = header([{ cls: 'st', shown: 72, natural: 72 }]);
+    Object.defineProperty(fits, 'scrollWidth', { get: () => 200 });
+    fitChips(fits);
+    expect(fits.classList.contains('nm-fit')).toBe(false);
+    // a long camera id: the site chip is a stub (hidden), and the header still overflows
+    const long = header([{ cls: 'st', shown: 14, natural: 72 }]);
+    let content = 380;
+    Object.defineProperty(long, 'scrollWidth', { get: () => content });
+    fitChips(long);
+    expect(hiddenOf(long)).toEqual([true]);
+    expect(long.classList.contains('nm-fit')).toBe(true);
+    // a refit at a width that holds it all drops nm-fit again
+    content = 200;
+    fitChips(long);
+    expect(long.classList.contains('nm-fit')).toBe(false);
+  });
+
+  test("the zone's city cut to a sliver is hidden, leaving the offset; a readable one stays", () => {
+    const withCity = (shown: number, natural: number) => {
+      const h = header([]);
+      const tz = h.querySelector('.tz')!;
+      tz.innerHTML = '<span class="tzc">Los Angeles</span><span class="tzo"> · −18h</span>';
+      const c = tz.firstElementChild as HTMLElement;
+      Object.defineProperty(c, 'clientWidth', { get: () => shown });
+      Object.defineProperty(c, 'scrollWidth', { get: () => natural });
+      fitChips(h);
+      return c.classList.contains('squeezed');
+    };
+    expect(withCity(MIN_CITY_PX - 8, 56)).toBe(true);
+    expect(withCity(MIN_CITY_PX + 10, 56)).toBe(false);
+    expect(withCity(0, 0)).toBe(false); // no city text: nothing to hide
   });
 
   test('an unsized header (hidden panel) is left alone', () => {

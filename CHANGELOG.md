@@ -295,6 +295,11 @@ submission. 2.0.0 follows with the same notes.
 - A grid tile too narrow for its header chips hides them instead of
   showing stubs ("s…"): a tag cut off first, then a site chip ellipsised
   under 40 px. The zone chip always stays.
+- A grid tile's name wider than the tile (a long camera id) ellipsises
+  once the chips have given way, instead of being cut off mid-letter and
+  pushing the zone chip out. The zone chip shrinks to its offset
+  ("· −18h") and no further, in tiles and timeline rows; a city cut to a
+  sliver is hidden.
 - **Self-host:** the backend runs as the unprivileged `node` user. It
   starts as root only to hand the frames volume (one made by an earlier
   version holds root's files) and a copy of `.env` to it.
