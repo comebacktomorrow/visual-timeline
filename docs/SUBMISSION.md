@@ -7,8 +7,8 @@ Submitting is the maintainer's call: an agent prepares, the maintainer
 submits.
 
 **State as of 2026-12-02:** 2.0's code and docs are merged (#130 to #158),
-with the pre-release audit's fixes (#167), dependency updates (#168, #180)
-and backlog fixes (#179).
+with the pre-release audit's fixes (#167), dependency updates (#168, #180),
+the create-plugin 10 scaffold (#178) and backlog fixes (#179).
 Video clips (#157, #158) are labelled experimental. 2.0.0-rc.1 is the
 pre-release (section 2).
 Grafana's review declined 1.2.3 because using it meant running this
