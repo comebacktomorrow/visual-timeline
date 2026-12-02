@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0-rc.1 (2026-11-12)
+## 2.0.0-rc.1 (2026-12-02)
 
 The 2.0 pre-release: for trying on a real Grafana before the catalog
 submission. 2.0.0 follows with the same notes.
