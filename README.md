@@ -197,8 +197,8 @@ docker compose -f demo/docker-compose.yml up
 
 The first run builds the plugin, so it takes a few minutes. The dashboard has
 a timeline, two multiview grids and a time series panel to show the shared
-crosshair, all on the built-in demo data. Port 3300 taken? Prefix the command
-with `DEMO_PORT=3301`.
+crosshair, all on the built-in demo data. It runs on port 3300 by default; to
+use another, prefix the command with `DEMO_PORT=3301`.
 
 Three more dashboards there read real, public feeds (they need internet access):
 
@@ -216,12 +216,17 @@ Three more dashboards there read real, public feeds (they need internet access):
   night from the same API as a state.
 
 They are examples of the panel on data it knows nothing about: a folder, a
-bucket and three JSON APIs, none of them made for it.
+bucket and three JSON APIs, none of them made for it. Nor are they optimised
+for it: the frames load straight from each source into the browser, at the
+sizes it publishes, with nothing in between to resize or cache them. So
+Volcanoes opens on 3 hours: a day of it is about 180 MB, because AshCam
+publishes only full-size images. For your own frames, see
+[Small and large images](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/FOLDERS.md#small-and-large-images).
 
 ## Filter by site, host and tag
 
-Every host has an id, a site and optional `key=value` tags, and
-panels can be filtered by any of them, the way Grafana filters Prometheus or
+Every host has an id, and can have a site and `key=value` tags. Panels
+can be filtered by any of them, the way Grafana filters Prometheus or
 Loki data by label:
 
 - **In a panel's Query tab:** **Sites**, **Hosts** and **Tags** fields. Each
