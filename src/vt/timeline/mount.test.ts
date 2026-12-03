@@ -173,16 +173,17 @@ test('frame images send no Referer; strip cells decode asynchronously', async ()
 
 /* dressStrip reads every slot's offset before it writes any (L12): a read
  * after a write forces a style recalculation per slot. */
-test('dressStrip reads all offsets, then writes', () => {
+test('dressStrip reads all widths, then labels the wide pause bands', () => {
   const els = Array.from({ length: 5 }, () => document.createElement('div'));
+  const labelled = () => els.some((e) => e.querySelector('.band-label'));
   let readAfterWrite = false;
   for (const [i, el] of els.entries()) {
-    Object.defineProperty(el, 'offsetLeft', { get: () => { readAfterWrite ||= els.some((e) => e.style.backgroundPosition !== ''); return i * 10; } });
-    Object.defineProperty(el, 'offsetWidth', { get: () => { readAfterWrite ||= els.some((e) => e.style.backgroundPosition !== ''); return 100; } });
+    Object.defineProperty(el, 'offsetWidth', { get: () => { readAfterWrite ||= labelled(); return i === 4 ? 60 : 100; } });
   }
-  const slots = els.map((el, i) => ({ el, frame: null, paused: i === 2, label: 'screen dark' }));
+  const slots = els.map((el, i) => ({ el, frame: null, paused: i === 2 || i === 3 || i === 4, label: 'screen dark' }));
   dressStrip({ slots } as never);
   expect(readAfterWrite).toBe(false);
-  expect(els.map((e) => e.style.backgroundPosition)).toEqual(['0px 0px', '-10px 0px', '-20px 0px', '-30px 0px', '-40px 0px']);
-  expect(els[2].querySelector('.band-label')).not.toBeNull();
+  expect(els.map((e) => !!e.querySelector('.band-label'))).toEqual([false, false, true, true, false]);   // 60 px: too narrow
+  // the hatch is the stylesheet's (--at, set by renderStrip): nothing inline
+  expect(els.every((e) => e.style.backgroundPosition === '')).toBe(true);
 });

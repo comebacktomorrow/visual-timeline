@@ -16,24 +16,21 @@ import { loopClipSpan, makeVideo, releaseVideo } from '../ui/media';
 import { measureReel, noteClipLength } from '../ui/clipLength';
 import type { Card, TimelineState } from './state';
 
-/* Post-layout dressing, idempotent and re-runnable:
- * - align each empty slot's hatch to its strip offset so the diagonals run
- *   continuously across gap runs (per-element gradients restart at every
- *   slot edge; narrow runs otherwise read as one solid block)
- * - wide pause bands carry their label inline: a strip that is ALL
- *   "screen dark" should say so without requiring a hover
+/* Post-layout dressing, idempotent and re-runnable: wide pause bands carry
+ * their label inline (a strip that is ALL "screen dark" should say so
+ * without requiring a hover). The hatch needs no dressing: renderStrip
+ * sets each slot's --at, and the stylesheet lines the diagonals up.
  * Needs real layout — called at build (visible mounts), again after
  * reveal with retries (panels that mount before they have a size), and by
  * the live poll after it carves new slots out of the beyond filler. */
 export function dressStrip(model: SourceModel): void {
-  // every offset read first, then every write: a read after a write forces a
+  // every width read first, then every write: a read after a write forces a
   // style recalculation, one per slot (the pattern setCursor uses)
-  const todo = model.slots.filter((sl) => sl.el && !sl.frame);
-  const at = todo.map((sl) => ({ left: sl.el!.offsetLeft, width: sl.el!.offsetWidth }));
+  const todo = model.slots.filter((sl) => sl.el && sl.paused);
+  const width = todo.map((sl) => sl.el!.offsetWidth);
   todo.forEach((sl, i) => {
     const el = sl.el!;
-    el.style.backgroundPosition = (-at[i].left) + 'px 0';
-    if (sl.paused && at[i].width >= 90 && !el.querySelector('.band-label')) {
+    if (width[i] >= 90 && !el.querySelector('.band-label')) {
       const lab = document.createElement('span');
       lab.className = 'band-label';
       lab.textContent = pauseInfo(sl).label;
@@ -71,6 +68,11 @@ export function renderStrip(s: TimelineState, model: SourceModel, strip: HTMLEle
   const old = ((strip as StripEl).__cells ??= new Map<string, HTMLElement>());
   const next = new Map<string, HTMLElement>();
   const before = strip.querySelector('.drops');
+  // each cell's start as a fraction of the strip, from the same spans its
+  // flex-grow is: the hatch is one strip-wide pattern each slot shows a
+  // window of (styles: "hatch continuity")
+  const total = model.slots.reduce((a, x) => a + x.span, 0) || 1;
+  let acc = 0;
   for (const cell of cells) {
     const sl = cell.slots[0];
     let el = old.get(cell.key);
@@ -83,6 +85,8 @@ export function renderStrip(s: TimelineState, model: SourceModel, strip: HTMLEle
     // width ∝ time span, so x↔time stays linear
     const span = cell.slots.reduce((a, x) => a + x.span, 0);
     el.style.flexGrow = String(span / 1000);
+    el.style.setProperty('--at', String(acc / total));
+    acc += span;
     if (sl.paused) {
       const pi = pauseInfo(sl);
       el.title = pi.label.toLowerCase();
