@@ -1656,14 +1656,14 @@ var VTCore = (() => {
 .ktl-pop.player .lane.clip { background:var(--ktl-link); opacity:.45; }
 .ktl-pop.player .stage video.spare { display:none !important; }
 .ktl-pop.player .tick.clip-start { height:100%; width:2px; background:var(--ktl-link); opacity:.9; }
-/* as pictures, each clip a region over the stills, at its own times: an
- * edge where it starts and a bar along the bottom */
-.ktl-pop.player .clip-region { position:absolute; top:0; bottom:0; border-left:2px solid var(--ktl-link);
-  box-shadow:inset 0 -3px 0 var(--ktl-link); box-sizing:border-box; }
-/* video playing here: the clip the playhead is in lit, the rest dimmed */
+/* as pictures, each clip a region over the stills, at its own times: drawn
+ * only while it's the clip the playhead is in, as a box (where each clip
+ * starts is its tick) */
+.ktl-pop.player .clip-region { position:absolute; top:0; bottom:0; box-sizing:border-box; }
+.ktl-pop.player .clip-region.lit { box-shadow:inset 0 0 0 2px var(--ktl-link); }
+/* video playing here: the timeline either side of its clip shaded */
 .ktl-pop.player .shade { position:absolute; top:0; bottom:0; background:rgba(0,0,0,.45); pointer-events:none; }
 .ktl-pop.player .scrub.lit-clip .lane.clip.lit { opacity:.95; }
-.ktl-pop.player .clip-region.lit { box-shadow:inset 0 0 0 2px var(--ktl-link); }
 .ktl-pop.player.no-stills button[data-a="style-ticks"], .ktl-pop.player.no-stills button[data-a="style-thumbs"] { display:none; }
 /* video this scale can't show: a bubble over the picture, just above the
  * timeline; pressed, it zooms the dashboard to the slot as Zoom does */
@@ -2802,9 +2802,7 @@ var VTCore = (() => {
         d.style.width = Math.max(0, Math.min(100, xOf(iv.to)) - Math.max(0, xOf(iv.from))) + "%";
         lanes.appendChild(d);
       }
-      lit = null;
       clipEls = [];
-      scrub.classList.remove("lit-clip");
       for (const c of reel.clipSpans()) {
         const d = document.createElement("div");
         d.className = "lane clip";
@@ -2869,25 +2867,30 @@ var VTCore = (() => {
       head(lastT);
     }
     let lastT = NaN;
-    let lit = null;
     let clipEls = [];
+    const setStyle = (el, k, v) => {
+      if (el.style[k] !== v) {
+        el.style[k] = v;
+      }
+    };
     function head(t) {
       lastT = t;
-      headEl.style.left = xOf(t) + "%";
+      setStyle(headEl, "left", xOf(t) + "%");
       const c = Number.isNaN(t) ? null : host.reel().clipAt(t);
-      if (c?.from === lit?.from && c?.to === lit?.to) {
-        return;
+      if (scrub.classList.contains("lit-clip") !== !!c) {
+        scrub.classList.toggle("lit-clip", !!c);
       }
-      lit = c ? { from: c.from, to: c.to } : null;
-      scrub.classList.toggle("lit-clip", !!c);
       for (const x of clipEls) {
-        x.el.classList.toggle("lit", !!c && x.from === c.from && x.to === c.to);
+        const on = !!c && x.from === c.from && x.to === c.to;
+        if (x.el.classList.contains("lit") !== on) {
+          x.el.classList.toggle("lit", on);
+        }
       }
       const [a, z] = shades;
-      a.style.left = "0%";
-      a.style.width = c ? Math.max(0, xOf(c.from)) + "%" : "0%";
-      z.style.left = c ? Math.min(100, xOf(c.to)) + "%" : "100%";
-      z.style.width = c ? Math.max(0, 100 - xOf(c.to)) + "%" : "0%";
+      setStyle(a, "left", "0%");
+      setStyle(a, "width", c ? Math.max(0, xOf(c.from)) + "%" : "0%");
+      setStyle(z, "left", c ? Math.min(100, xOf(c.to)) + "%" : "100%");
+      setStyle(z, "width", c ? Math.max(0, 100 - xOf(c.to)) + "%" : "0%");
     }
     const tAt = (clientX) => {
       const r = scrub.getBoundingClientRect();
