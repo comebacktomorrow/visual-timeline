@@ -27,6 +27,11 @@
 - A clip played to its end goes on to the clip right after it. Before, it
   could skip that clip: a clip's end is the next one's start, and playback
   moved on from there.
+- Moving the player to another clip keeps the picture on screen until the
+  new clip has its frame: the clip loads out of sight, then takes over.
+  Before, scrubbing back into a clip, the slot buttons and clicks on another
+  clip blanked the video or flashed a still while the clip loaded. The clip
+  just left stays loaded, so going back to it is immediate.
 - A **Video** demo dashboard, on a camera the demo stack generates: a
   minute of video a minute and a still every 2 minutes, with the time burnt
   into every frame.

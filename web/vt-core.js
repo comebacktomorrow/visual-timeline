@@ -2590,32 +2590,78 @@ var VTCore = (() => {
     let spareClip = null;
     let spareSrc = "";
     let spareT = null;
+    let swapWanted = false;
+    let spareSeeking = false;
+    const waiters = /* @__PURE__ */ new Set();
+    const isReady = () => video.readyState >= 1 && pendingT === null && !swapWanted;
+    function flushReady() {
+      if (!isReady()) {
+        return;
+      }
+      for (const cb of [...waiters]) {
+        waiters.delete(cb);
+        cb();
+      }
+    }
     const srcOf = (c) => prefs.hd && c.hi ? c.hi : c.url;
     function show(c, driving) {
       const t = host.t();
       const src = srcOf(c);
-      if (src !== vidSrc) {
-        if (src === spareSrc) {
-          takeSpare();
-        } else {
-          vidClip = c;
-          vidSrc = src;
-          pendingT = t;
-          video.src = src;
+      if (src === vidSrc) {
+        if (swapWanted) {
+          swapWanted = false;
+          waitFor(false);
+        }
+        if (driving) {
           return;
         }
-      }
-      if (driving) {
+        if (video.readyState >= 1 && video.duration > 0) {
+          video.currentTime = videoTime(c, t, video.duration);
+        } else {
+          pendingT = t;
+        }
         return;
       }
-      if (video.readyState >= 1 && video.duration > 0) {
-        video.currentTime = videoTime(c, t, video.duration);
-      } else {
+      if (!video.dataset.pic) {
+        swapWanted = false;
+        vidClip = c;
+        vidSrc = src;
         pendingT = t;
+        video.src = src;
+        return;
       }
+      if (src !== spareSrc) {
+        spareClip = c;
+        spareSrc = src;
+        spare.preload = "auto";
+        spare.src = src;
+        spareT = t;
+      } else if (spare.readyState >= 1 && spare.duration > 0) {
+        const at = videoTime(c, t, spare.duration);
+        if (Math.abs(spare.currentTime - at) > 0.02) {
+          spareSeeking = true;
+          spare.currentTime = at;
+        }
+      } else {
+        spareT = t;
+      }
+      swapWanted = true;
+      waitFor(true);
+      trySwap();
+    }
+    function trySwap() {
+      if (!swapWanted || host.gone()) {
+        return;
+      }
+      if (!spare.dataset.pic || spare.readyState < 2 || spareT !== null || spareSeeking || spare.seeking) {
+        return;
+      }
+      swapWanted = false;
+      takeSpare();
+      flushReady();
     }
     function preload(c) {
-      if (!c) {
+      if (!c || swapWanted) {
         return;
       }
       const src = srcOf(c.clip);
@@ -2633,11 +2679,11 @@ var VTCore = (() => {
       video.classList.add("spare");
       spare.classList.remove("spare");
       [video, spare] = [spare, video];
-      vidClip = spareClip;
-      vidSrc = spareSrc;
+      [vidClip, spareClip] = [spareClip, vidClip];
+      [vidSrc, spareSrc] = [spareSrc, vidSrc];
       pendingT = null;
-      spareClip = null;
-      spareSrc = "";
+      spareT = null;
+      spareSeeking = false;
       video.muted = prefs.muted;
       picture();
       waitFor(video.readyState < 3 && video.seeking);
@@ -2652,8 +2698,11 @@ var VTCore = (() => {
             noteClipLength(spareClip.url, v.duration);
           }
           if (spareClip && spareT !== null && v.duration > 0) {
+            spareSeeking = true;
             v.currentTime = videoTime(spareClip, spareT, v.duration);
           }
+          spareT = null;
+          trySwap();
           return;
         }
         host.sized(v.videoWidth, v.videoHeight);
@@ -2664,12 +2713,29 @@ var VTCore = (() => {
           v.currentTime = videoTime(vidClip, pendingT, v.duration);
         }
         pendingT = null;
+        flushReady();
       });
+      v.addEventListener("seeked", () => {
+        if (v === spare) {
+          spareSeeking = false;
+          trySwap();
+        }
+      });
+      for (const e of ["loadeddata", "canplay"]) {
+        v.addEventListener(e, () => {
+          if (v === spare) {
+            trySwap();
+          }
+        });
+      }
       v.addEventListener("loadstart", () => {
         delete v.dataset.pic;
       });
       v.addEventListener("loadeddata", () => {
         v.dataset.pic = "1";
+        if (v === spare) {
+          trySwap();
+        }
       });
       for (const e of ["waiting", "seeking", "loadstart"]) {
         v.addEventListener(e, () => {
@@ -2689,7 +2755,14 @@ var VTCore = (() => {
       }
       v.addEventListener("error", () => {
         if (v !== video) {
+          const wanted = swapWanted ? spareClip : null;
           spareSrc = "";
+          spareClip = null;
+          if (wanted && !host.gone()) {
+            swapWanted = false;
+            delete video.dataset.pic;
+            show(wanted, false);
+          }
           return;
         }
         if (host.gone() || !vidClip || !vidClip.hi || vidSrc !== vidClip.hi) {
@@ -2720,7 +2793,7 @@ var VTCore = (() => {
       }
       waitTimer = setTimeout(() => {
         waitTimer = null;
-        if (!host.gone() && video.readyState < 3 && !buffered(video, video.currentTime)) {
+        if (!host.gone() && (swapWanted || video.readyState < 3 && !buffered(video, video.currentTime))) {
           loading(true);
         }
       }, LOADING_AFTER_MS);
@@ -2741,9 +2814,21 @@ var VTCore = (() => {
       elements,
       show,
       preload,
-      ready: () => video.readyState >= 1 && pendingT === null,
+      ready: isReady,
+      onReady(cb) {
+        if (isReady()) {
+          cb();
+          return () => {
+          };
+        }
+        waiters.add(cb);
+        return () => {
+          waiters.delete(cb);
+        };
+      },
       waitFor,
       release() {
+        waiters.clear();
         for (const v of [video, spare]) {
           releaseVideo(v);
         }
@@ -2995,7 +3080,7 @@ var VTCore = (() => {
       if (!pendingGo) {
         return;
       }
-      pendingGo.v.removeEventListener("loadedmetadata", pendingGo.h);
+      pendingGo.cancel();
       if (pendingGo.timer) {
         clearTimeout(pendingGo.timer);
       }
@@ -3260,12 +3345,12 @@ var VTCore = (() => {
           cancelAnimationFrame(raf);
           raf = 0;
         }
-        const v2 = media.video;
-        v2.muted = prefs.muted;
-        v2.playbackRate = rateNow();
-        playVideo(v2).catch(() => {
-          v2.muted = true;
-          return playVideo(v2);
+        const v = media.video;
+        v.muted = prefs.muted;
+        v.playbackRate = rateNow();
+        playVideo(v).catch(() => {
+          v.muted = true;
+          return playVideo(v);
         }).catch(() => stop());
         const ws = reel.watched();
         media.preload(ws.find((c) => c.from >= span.to - 1 && c.clip !== span.clip) ?? ws.find((c) => c.clip !== span.clip));
@@ -3276,15 +3361,14 @@ var VTCore = (() => {
         go();
         return;
       }
-      const v = media.video;
-      const h = () => {
-        v.removeEventListener("loadedmetadata", h);
-        if (pendingGo) {
-          pendingGo.timer = setTimeout(go, 0);
+      const wait = { cancel: () => {
+      }, timer: null };
+      pendingGo = wait;
+      wait.cancel = media.onReady(() => {
+        if (pendingGo === wait) {
+          wait.timer = setTimeout(go, 0);
         }
-      };
-      pendingGo = { v, h, timer: null };
-      v.addEventListener("loadedmetadata", h);
+      });
     }
     function play() {
       if (playing || !reel.playable(most())) {

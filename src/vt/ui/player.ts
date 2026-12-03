@@ -166,12 +166,13 @@ export function mountPlayer(
   /* the video is playing, and moves the playhead (not the other way round) */
   let driving = false;
   let raf = 0;
-  /* a play waiting for the video's metadata: one at a time, so toggling
-   * Play before it arrives doesn't stack starts (and rAF loops) */
-  let pendingGo: { v: HTMLVideoElement; h: () => void; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  /* a play waiting for the video (its metadata, or a clip loading out of
+   * sight): one at a time, so toggling Play before it's ready doesn't stack
+   * starts (and rAF loops) */
+  let pendingGo: { cancel: () => void; timer: ReturnType<typeof setTimeout> | null } | null = null;
   function cancelGo(): void {
     if (!pendingGo) {return;}
-    pendingGo.v.removeEventListener('loadedmetadata', pendingGo.h);
+    pendingGo.cancel();
     if (pendingGo.timer) {clearTimeout(pendingGo.timer);}
     pendingGo = null;
   }
@@ -440,13 +441,9 @@ export function mountPlayer(
     };
     cancelGo();
     if (media.ready()) { go(); return; }
-    const v = media.video;
-    const h = () => {
-      v.removeEventListener('loadedmetadata', h);
-      if (pendingGo) {pendingGo.timer = setTimeout(go, 0);}
-    };
-    pendingGo = { v, h, timer: null };
-    v.addEventListener('loadedmetadata', h);
+    const wait: { cancel: () => void; timer: ReturnType<typeof setTimeout> | null } = { cancel: () => {}, timer: null };
+    pendingGo = wait;
+    wait.cancel = media.onReady(() => { if (pendingGo === wait) {wait.timer = setTimeout(go, 0);} });
   }
   function play(): void {
     if (playing || !reel.playable(most())) {return;}

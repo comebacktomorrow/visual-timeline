@@ -553,6 +553,91 @@ describe('the preview player', () => {
       expect(src()).toBe('d1.webm');
     });
 
+    /* A jump to another clip (a scrub, a click, a new slot) loads it out of
+     * sight, as a frame is: the stage keeps its picture until the new clip
+     * has its own at the playhead, then they swap. */
+    describe('switching clips', () => {
+      const two = [{ from: at(30), to: at(32), url: 'j1.webm' }, { from: at(32), to: at(35), url: 'j2.webm' }];
+      const stage = () => el.querySelector('.stage video:not(.spare)') as HTMLVideoElement;
+      const spare = () => el.querySelector('.stage video.spare') as HTMLVideoElement;
+      /* the video has its first picture, as a browser says once it's decoded */
+      const pictured = (v: HTMLVideoElement) => {
+        Object.defineProperty(v, 'readyState', { configurable: true, value: 4 });
+        v.dispatchEvent(new Event('loadeddata'));
+      };
+      const scrubTo = (frac: number) => {
+        const scrub = el.querySelector('.scrub') as HTMLElement;
+        scrub.getBoundingClientRect = () => ({ left: 0, width: 500, top: 0, height: 20, right: 500, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
+        scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500 * frac, bubbles: true }));
+      };
+      beforeEach(() => { noteClipLength('j1.webm', 2); noteClipLength('j2.webm', 3); });
+
+      test('the stage keeps its picture while the clip jumped to loads out of sight; then they swap', async () => {
+        teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+        await flush();
+        const first = stage();
+        expect(first.getAttribute('src')).toBe('j1.webm');
+        metadata(first, 2);
+        pictured(first);
+        scrubTo(0.6);   // 10:33, in the second clip
+        // still the first clip on the stage, its picture up (not the still)
+        expect(stage()).toBe(first);
+        expect(el.classList.contains('no-picture')).toBe(false);
+        expect(spare().getAttribute('src')).toBe('j2.webm');
+        const second = spare();
+        metadata(second, 3);
+        expect(second.currentTime).toBeCloseTo(1);   // 10:33 is a second into its clip
+        expect(stage()).toBe(first);
+        pictured(second);
+        second.dispatchEvent(new Event('seeked'));
+        expect(stage()).toBe(second);
+        expect(stage().getAttribute('src')).toBe('j2.webm');
+      });
+
+      test('back to the clip just left: it\'s still loaded, and swaps back once seeked', async () => {
+        teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+        await flush();
+        const first = stage();
+        metadata(first, 2);
+        pictured(first);
+        scrubTo(0.6);
+        const second = spare();
+        metadata(second, 3);
+        pictured(second);
+        second.dispatchEvent(new Event('seeked'));
+        expect(stage()).toBe(second);
+        // the first clip stays in the spare, loaded
+        expect(spare()).toBe(first);
+        expect(first.getAttribute('src')).toBe('j1.webm');
+        scrubTo(0.1);   // 10:30:30, in the first clip
+        expect(stage()).toBe(second);
+        expect(first.currentTime).toBeCloseTo(0.5);
+        first.dispatchEvent(new Event('seeked'));
+        expect(stage()).toBe(first);
+        expect(second.getAttribute('src')).toBe('j2.webm');
+        expect(el.classList.contains('no-picture')).toBe(false);
+      });
+
+      test('Play while the clip jumped to is loading starts it once it has taken the stage', async () => {
+        teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+        await flush();
+        const first = stage();
+        metadata(first, 2);
+        pictured(first);
+        scrubTo(0.6);
+        press('play');
+        await flush();
+        expect(played).toBe(0);
+        const second = spare();
+        metadata(second, 3);
+        pictured(second);
+        second.dispatchEvent(new Event('seeked'));
+        await flush();
+        expect(played).toBe(1);
+        expect(stage()).toBe(second);
+      });
+    });
+
     test('a clip played to its end: on to the clip right after it, not past it', async () => {
       const two = [{ from: at(30), to: at(32), url: 'e1.webm' }, { from: at(32), to: at(35), url: 'e2.webm' }];
       noteClipLength('e1.webm', 2);
