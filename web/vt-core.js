@@ -1638,11 +1638,10 @@ var VTCore = (() => {
 .ktl-pop.player.video .stage img { display:none; }
 .ktl-pop.player.video.no-picture .stage img[src] { display:block; }
 .ktl-pop.player.video.no-picture .stage video { display:none; }
-.ktl-pop.player.video.loading .stage .state { color:var(--ktl-text); font-weight:500; }
 /* over the still a video shows while it loads: on a pill, as the zoom bubble
  * is, so it reads over a picture's own burnt-in caption */
-.ktl-pop.player.video.loading .stage .state { left:50%; right:auto; transform:translateX(-50%); padding:1px 10px;
-  border-radius:12px; background:var(--ktl-float-bg); white-space:nowrap; }
+.ktl-pop.player.video.loading .stage .state { color:var(--ktl-text); font-weight:500; left:50%; right:auto;
+  transform:translateX(-50%); padding:1px 10px; border-radius:12px; background:var(--ktl-float-bg); white-space:nowrap; }
 .ktl-pop.player:not(.has-clip) button[data-a="mute"], .ktl-pop.player:not(.has-clip) button[data-a="hd"],
 .ktl-pop.player:not(.has-hi) button[data-a="hd"] { display:none; }
 .ktl-pop.player.off .stage img { opacity:.35; }
@@ -2600,7 +2599,7 @@ var VTCore = (() => {
       v.addEventListener("loadstart", () => {
         delete v.dataset.pic;
       });
-      for (const e of ["loadeddata", "seeked", "playing"]) {
+      for (const e of ["loadeddata", "canplay", "seeked", "playing"]) {
         v.addEventListener(e, drawn);
       }
       for (const e of ["waiting", "seeking", "loadstart"]) {
@@ -2798,6 +2797,9 @@ var VTCore = (() => {
       host.seekTo(tAt(e.clientX));
     });
     scrub.addEventListener("pointerdown", (e) => {
+      if (held || e.isPrimary === false || e.button > 0) {
+        return;
+      }
       scrub.setPointerCapture?.(e.pointerId);
       held = true;
       host.hold(true);
@@ -3182,6 +3184,7 @@ var VTCore = (() => {
       void load(at);
     }
     const act = (a) => {
+      resume = false;
       switch (a) {
         case "play":
           if (playing) {

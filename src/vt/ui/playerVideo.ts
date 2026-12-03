@@ -130,10 +130,11 @@ export function makePlayerVideo(host: PlayerVideoHost): PlayerVideo {
     // stays up). Not loadeddata alone: Chromium fires it for the frame at
     // 0 s while the first seek (to the playhead) is under way, before
     // anything is drawn, so the still hid behind a black video while a
-    // long file loaded up to the playhead
+    // long file loaded up to the playhead. A seek can land before its frame
+    // is decoded, and the rise after it fires only canplay
     const drawn = () => { if (!v.seeking && v.readyState >= 2) {v.dataset.pic = '1';} };
     v.addEventListener('loadstart', () => { delete v.dataset.pic; });
-    for (const e of ['loadeddata', 'seeked', 'playing']) {v.addEventListener(e, drawn);}
+    for (const e of ['loadeddata', 'canplay', 'seeked', 'playing']) {v.addEventListener(e, drawn);}
     for (const e of ['waiting', 'seeking', 'loadstart']) {v.addEventListener(e, () => { if (v === video) { picture(); waitFor(v.readyState < 3); } });}
     for (const e of ['loadeddata', 'canplay', 'playing', 'seeked']) {v.addEventListener(e, () => { if (v === video) { picture(); waitFor(v.readyState < 3 && v.seeking); } });}
     // a larger version that won't play: the smaller one

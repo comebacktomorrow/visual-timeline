@@ -183,6 +183,37 @@ describe('the preview player', () => {
     expect(times).toEqual([]);
   });
 
+  test('a hold on the scrubber: a choice made during it stands; a second finger, a cancel or a right-click don\'t lose that it was playing', async () => {
+    teardown = mountPlayer(el, fr(32), ctx(), () => {});
+    await flush();
+    const scrub = el.querySelector('.scrub') as HTMLElement;
+    scrub.getBoundingClientRect = () => ({ left: 0, width: 500, top: 0, height: 20, right: 500, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
+    const playBtn = () => el.querySelector('button[data-a="play"]')!.textContent;
+    // played and paused again (Space) while held: paused it stays
+    press('play');
+    scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 120 }));
+    press('play');
+    press('play');
+    scrub.dispatchEvent(new MouseEvent('pointerup', { clientX: 120 }));
+    expect(playBtn()).toBe('▶');
+    // a second finger while held: it still plays on when let go
+    press('play');
+    scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 120 }));
+    scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 200 }));
+    scrub.dispatchEvent(new MouseEvent('pointerup', { clientX: 200 }));
+    expect(playBtn()).toBe('❚❚');
+    // the browser takes the gesture (pointercancel): it plays on
+    scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 120 }));
+    expect(playBtn()).toBe('▶');
+    scrub.dispatchEvent(new MouseEvent('pointercancel'));
+    expect(playBtn()).toBe('❚❚');
+    // a right-click isn't a press: it leaves it playing
+    scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 120, button: 2 }));
+    expect(playBtn()).toBe('❚❚');
+    press('play');
+    expect(times).toEqual([]);
+  });
+
   test('more frames than the slot\'s timeline can tell apart: it draws some, evenly, and says how many there are', async () => {
     // a frame every second for the slot 10:30-10:35: 300
     const dense = Array.from({ length: 300 }, (_, i) => ({ ts: at(30) + i * 1000, url: `d${i}.jpg` }));
@@ -456,6 +487,26 @@ describe('the preview player', () => {
       Object.defineProperty(v, 'seeking', { configurable: true, value: false });
       Object.defineProperty(v, 'readyState', { configurable: true, value: 4 });
       v.dispatchEvent(new Event('seeked'));
+      expect(el.classList.contains('no-picture')).toBe(false);
+    });
+
+    test('a seek that lands before its frame is decoded: the still stays until the video can play there', async () => {
+      teardown = mountPlayer(el, fr(30), clipCtx(), () => {});
+      await flush();
+      press('next');
+      const v = el.querySelector('video')!;
+      v.dispatchEvent(new Event('loadstart'));
+      metadata(v, 30);
+      Object.defineProperty(v, 'seeking', { configurable: true, value: true });
+      Object.defineProperty(v, 'readyState', { configurable: true, value: 2 });
+      v.dispatchEvent(new Event('loadeddata'));
+      // landed, but nothing decoded at the playhead yet
+      Object.defineProperty(v, 'seeking', { configurable: true, value: false });
+      Object.defineProperty(v, 'readyState', { configurable: true, value: 1 });
+      v.dispatchEvent(new Event('seeked'));
+      expect(el.classList.contains('no-picture')).toBe(true);
+      Object.defineProperty(v, 'readyState', { configurable: true, value: 3 });
+      v.dispatchEvent(new Event('canplay'));
       expect(el.classList.contains('no-picture')).toBe(false);
     });
 

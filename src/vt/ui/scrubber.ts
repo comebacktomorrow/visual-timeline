@@ -152,6 +152,9 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
     host.seekTo(tAt(e.clientX));
   });
   scrub.addEventListener('pointerdown', (e) => {
+    // the first finger, or the main button: a second finger or a right-click
+    // would lose whether it was playing
+    if (held || e.isPrimary === false || e.button > 0) {return;}
     scrub.setPointerCapture?.(e.pointerId);
     held = true;
     host.hold(true);

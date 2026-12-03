@@ -23,8 +23,8 @@ import type { Frame, TimeWindow } from '../types';
  * plays.
  * A video clip over the slot (M10c) plays over its stills: its part of the
  * slot is a plain bar on the scrubber, hovering it (stopped) or dragging it
- * seeks the video, and Play
- * plays it (round again at the slot's end), muted unless unmuted. HD plays
+ * seeks the video, and Play plays it (round again at the slot's end), muted
+ * unless unmuted. HD plays
  * the clip's larger version when it has one. A slot holding more video than
  * plays in a few seconds (zoomed out) is played as a slot of frames is: its
  * stills, sampled, and the video's own frames where it has none; Zoom shows
@@ -422,6 +422,8 @@ export function mountPlayer(
   }
 
   const act = (a: string): void => {
+    // a choice made while the timeline is held stands when it's let go
+    resume = false;
     switch (a) {
       case 'play': if (playing) {stop();} else {play();} break;
       case 'prev': case 'next': {
