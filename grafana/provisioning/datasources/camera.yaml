@@ -1,0 +1,23 @@
+apiVersion: 1
+# The demo's generated camera (demo/docker-compose.yml, the camera and
+# camera-web services): a still every 2 minutes in two sizes, and a clip of
+# each minute at 25 frames a second, so its video adds frames to its stills.
+# {mm} in the video template makes each clip span its minute. Grafana lists
+# the folder at http://camera-web; browsers load the files from the port
+# compose publishes.
+datasources:
+  - name: Generated camera
+    type: savvycocoa1919-visualtimeline-datasource
+    uid: vt-camera
+    access: proxy
+    editable: true
+    jsonData:
+      connection: folder
+      folderUrl: http://camera-web
+      imageUrl: ${VT_CAMERA_IMAGE_URL}
+      listing: json
+      template: '{host}/{YYYY}-{MM}-{DD}/{HH}{mm}{ss}_{variant}.jpg'
+      videoTemplate: '{host}/{YYYY}-{MM}-{DD}/{HH}{mm}.mp4'
+      expectedEvery: 2m
+      smallVariant: small
+      largeVariant: large

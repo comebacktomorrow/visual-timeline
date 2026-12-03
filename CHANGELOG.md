@@ -314,6 +314,14 @@ submission. 2.0.0 follows with the same notes.
 - CI's advisory accept list moved from `osv-scanner.toml` to
   `.github/audit-accept.toml`, so the catalog validator stops warning that
   `osv-scanner.toml` is ignored.
+- Video clips are used only where they add frames: where a host's clip has
+  more frames than its stills over the same stretch (counted at 25 a second,
+  at least two per still). A clip with about a frame per still, like NASA
+  SDO's daily movie, is left out, and the player and the flipbook show the
+  stills. The stills also show until a clip's length is known.
+- A **Video** demo dashboard, on a camera the demo stack generates: a
+  minute of video a minute and a still every 2 minutes, with the time burnt
+  into every frame.
 
 ## 1.2.3 (2026-10-16)
 

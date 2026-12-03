@@ -10,6 +10,10 @@
 # feeds (internet access needed): Rivers (USGS river cameras and water
 # levels) at /d/vt-rivers, The Sun (NASA SDO and NOAA's X-ray flux and
 # flares) at /d/vt-sun, and Volcanoes (USGS AshCam) at /d/vt-volcanoes.
+# Video (/d/vt-video) reads a camera this stack makes up: the camera service
+# writes a minute of video a minute and a still every 2 minutes, with the
+# time burnt in, and camera-web serves them as a folder, for Grafana and
+# for browsers (port 3310; taken? DEMO_CAMERA_PORT=3311).
 # For your own frames, point the panels' queries at any data source whose
 # rows have a time, an image and a host (README: "Frames from any data
 # source").
@@ -41,9 +45,33 @@ services:
       # Infinity reads the public feeds' APIs (Rivers, The Sun, Volcanoes);
       # installed before provisioning, which names it
       GF_PLUGINS_PREINSTALL_SYNC: "yesoreyeram-infinity-datasource@4.1.6"
+      # where browsers load the generated camera's files (Video dashboard)
+      VT_CAMERA_IMAGE_URL: "http://localhost:${DEMO_CAMERA_PORT:-3310}"
     volumes:
       - ../grafana/provisioning:/etc/grafana/provisioning
       - ../grafana/dashboards:/var/lib/grafana/dashboards
       # mount only the BUILT plugin (the build service produces it) — Grafana
       # preinstalls its own apps into the plugins dir, so no broad mounts
       - ../dist:/var/lib/grafana/plugins/savvycocoa1919-visualtimeline-app
+
+  # The Video dashboard's camera: made up here, so the demo has video that
+  # adds frames to its stills (README: Video clips). ffmpeg writes the last
+  # 150 minutes (about 50 MB) on start, then a clip as each minute ends, and
+  # deletes what's older (demo/camera/generate.sh).
+  camera:
+    build: ./camera
+    volumes:
+      - camera:/out
+
+  # serves the camera's folder, with nginx's JSON listing: Grafana lists it
+  # as http://camera-web, browsers load its files from the published port
+  camera-web:
+    image: nginx:1.27.5-alpine
+    ports:
+      - "${DEMO_CAMERA_PORT:-3310}:80"
+    volumes:
+      - camera:/srv/camera:ro
+      - ./camera/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  camera:

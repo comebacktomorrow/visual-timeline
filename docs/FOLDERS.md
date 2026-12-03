@@ -82,6 +82,15 @@ as for images. The preview player plays a clip over the frames it covers
 (README: Video clips). Frames are still what fill the strip, so keep them
 coming beside the video.
 
+Video is played only where it has more frames than the stills over the same
+stretch: counted at 25 frames a second, at least two per still. A clip with
+about one frame per still adds nothing, and is left out: the player shows the
+stills, sharper and at their own times. The demo's **Video** dashboard reads
+a folder the demo stack generates, with clips that do add frames
+(`demo/camera/generate.sh`): template
+`{host}/{YYYY}-{MM}-{DD}/{HH}{mm}{ss}_{variant}.jpg`, video
+`{host}/{YYYY}-{MM}-{DD}/{HH}{mm}.mp4` (each clip a minute), JSON listing.
+
 NASA's movies are about 13 MB each, from a slow server, with their index at
 the end of the file: the player shows the frame underneath, and says it's
 loading, until the video can play. Your own clips will start sooner served

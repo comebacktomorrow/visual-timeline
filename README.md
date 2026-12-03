@@ -218,6 +218,13 @@ Three more dashboards there read real, public feeds (they need internet access):
 They are examples of the panel on data it knows nothing about: a folder, a
 bucket and three JSON APIs, none of them made for it.
 
+One more needs no internet: **Video** (`/d/vt-video`) reads a camera the
+stack makes up. ffmpeg writes a minute of video every minute (25 frames a
+second) and a still every 2 minutes, with the UTC time to the millisecond
+burnt into every frame, so you can check that the picture matches the
+player's time. It keeps the last 150 minutes, about 50 MB, and serves them
+on port 3310 (taken? prefix the command with `DEMO_CAMERA_PORT=3311`).
+
 ## Filter by site, host and tag
 
 Every host has an id, a site and optional `key=value` tags, and
@@ -304,6 +311,14 @@ way to set one up.
 - **The strip doesn't change**: frames still fill it. **Mark video on the
   strip** (a panel option, off by default) draws a thin line along its foot
   where the host has video.
+- **Video is used only where it adds frames.** Where a host's clips have no
+  more frames than its stills over the same stretch (a timelapse with a
+  frame per still), the player and the flipbook leave them out and show the
+  stills, as if there were no video. A browser doesn't say a video's frame
+  rate, so its frames are counted at 25 a second, and a clip has to come to
+  at least two of them per still. Until a clip's length is known (it's read
+  from the first clip's metadata), the stills show. A host with clips and no
+  stills plays its clips.
 - **The preview player plays the clip over the frames** (above). The hover
   flipbook plays a clip in the magnifier, muted, only when it comes in two
   sizes (`video` and `video_hi`): the smaller one. A clip of one size isn't
