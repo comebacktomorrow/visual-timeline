@@ -2098,6 +2098,8 @@ var VTCore = (() => {
   }
   var PLAY_TARGET_S = 10;
   var MAX_RATE = 16;
+  var VIDEO_FPS = 25;
+  var MIN_FRAMES_PER_STILL = 2;
   var isGap = (k) => k === "dropped" || k === "nodata" || k === "paused";
   var Reel = class {
     /** `seed`: a frame to show until the reel loads (the one clicked); it's
@@ -2165,9 +2167,14 @@ var VTCore = (() => {
       this.intervals = this.src.intervals(this.frames, { from, to }, sample2, this.clips);
       return true;
     }
-    /** the clips' parts of the slot, in order, not overlapping (where two
-     * overlap, the later one from its start) */
+    /** the clips' parts of the slot that add frames to its stills
+     * (addsFrames), in order, not overlapping (where two overlap, the later
+     * one from its start) */
     clipSpans() {
+      return this.allSpans().filter((c) => this.addsFrames(c));
+    }
+    /** every clip's part of the slot, whether it adds frames or not */
+    allSpans() {
       const out = [];
       const { from, to } = this.slot;
       this.clips.forEach((c, i) => {
@@ -2178,6 +2185,48 @@ var VTCore = (() => {
         }
       });
       return out;
+    }
+    /** whether a clip's part adds frames to the host's stills: its frames (at
+     * VIDEO_FPS) are at least MIN_FRAMES_PER_STILL per still over the same
+     * stretch, from the still in force at its start (or the clip's start, if
+     * later) to its end. Over no stills, it does. Over stills, while its
+     * length (ratio) is unknown, not yet: the stills show until it's known. */
+    addsFrames(c) {
+      let stills = 0;
+      let from = c.from;
+      for (const f of this.frames) {
+        if (f.ts >= c.to) {
+          break;
+        }
+        if (f.ts > c.from) {
+          stills += f.count && f.count > 1 ? f.count : 1;
+        } else {
+          stills = 1;
+          from = Math.max(c.clip.from, f.ts);
+        }
+      }
+      if (!stills) {
+        return true;
+      }
+      if (this.ratio === null) {
+        return false;
+      }
+      return (c.to - from) * this.ratio * VIDEO_FPS >= MIN_FRAMES_PER_STILL * stills;
+    }
+    /** the stretches over the slot, but a clip that adds no frames is no
+     * clip: what it covered is no data again */
+    stretches() {
+      if (!this.intervals.some((iv) => iv.kind === "clip")) {
+        return this.intervals;
+      }
+      const used = new Set(this.clipSpans().map((c) => c.clip));
+      return this.intervals.map((iv) => {
+        if (iv.kind !== "clip" || iv.clip && used.has(iv.clip)) {
+          return iv;
+        }
+        const { clip: _clip, ...rest } = iv;
+        return { ...rest, kind: "nodata" };
+      });
     }
     /** how much video the slot holds (s), once a clip's length is known */
     videoSeconds() {
@@ -2255,7 +2304,7 @@ var VTCore = (() => {
     gaps() {
       const spans = this.watched();
       const out = [];
-      for (const iv of this.intervals) {
+      for (const iv of this.stretches()) {
         if (!isGap(iv.kind) || iv.to <= this.slot.from || iv.from >= this.slot.to) {
           continue;
         }
@@ -2282,7 +2331,7 @@ var VTCore = (() => {
       }
       if (this.videoRate() === null) {
         const { from, to } = this.slot;
-        for (const iv of this.intervals) {
+        for (const iv of this.stretches()) {
           if (iv.kind !== "clip" || iv.to <= from || iv.from >= to) {
             continue;
           }
@@ -2303,7 +2352,7 @@ var VTCore = (() => {
       if (span) {
         return { frame, interval: null, kind: "clip", gap: false, span };
       }
-      const interval = this.intervals.find((x) => x.from <= t && t < x.to) || null;
+      const interval = this.stretches().find((x) => x.from <= t && t < x.to) || null;
       if (interval?.kind === "clip") {
         const c = this.clipSpans().find((x) => x.from <= t && t < x.to);
         if (c) {
@@ -2985,7 +3034,7 @@ var VTCore = (() => {
       const at = f ? f.ts : t;
       timeEl.textContent = ctx.tt.time(at) + ctx.tt.sfx(at);
       scrubber.value(t, timeEl.textContent);
-      const sampled = reel.clips.length > 0 && reel.videoRate() === null;
+      const sampled = reel.clipSpans().length > 0 && reel.videoRate() === null;
       const zoom = el.querySelector('button[data-a="zoom"]');
       if (zoom) {
         zoom.classList.toggle("hint", total > shown || sampled);

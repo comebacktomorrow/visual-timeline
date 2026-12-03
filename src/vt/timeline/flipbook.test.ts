@@ -125,6 +125,8 @@ describe('the hover flipbook', () => {
       ...target(),
       reel: (sl) => new Reel(clipSource, sl),
       clip: (sp) => spans.push(sp && [sp.clip.url, sp.from, sp.to]),
+      // 3 s of video for its 30: far more frames than the stills there
+      measure: async (r) => { r.ratio = 0.1; },
     }, false, () => true);
     // one frame in the slot, but video over it: it arms
     fb.hover(slot(0, 1));

@@ -21,7 +21,8 @@ import type { Frame, TimeWindow } from '../types';
  * and the crosshair with it; Zoom sets the dashboard's range to the slot.
  * Only the frame under the playhead loads, and the slot's frames while it
  * plays.
- * A video clip over the slot (M10c) plays over its stills: its part of the
+ * A video clip over the slot (M10c) plays over its stills, where it adds
+ * frames to them (Reel.addsFrames; else the slot is as if it had none): its part of the
  * slot is a plain bar on the scrubber, hovering it seeks the video, and Play
  * plays it (round again at the slot's end), muted unless unmuted. HD plays
  * the clip's larger version when it has one. A slot holding more video than
@@ -278,7 +279,7 @@ export function mountPlayer(
     // time shown
     scrubber.value(t, timeEl.textContent);
     // more frames than shown, or more video than plays here: Zoom shows them
-    const sampled = reel.clips.length > 0 && reel.videoRate() === null;
+    const sampled = reel.clipSpans().length > 0 && reel.videoRate() === null;
     const zoom = el.querySelector<HTMLButtonElement>('button[data-a="zoom"]');
     if (zoom) {
       zoom.classList.toggle('hint', total > shown || sampled);
