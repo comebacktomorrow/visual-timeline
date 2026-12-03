@@ -10,6 +10,18 @@
 - **A video's frame rate comes from the data:** a `video_fps` field, or the
   HTTP folder's new **Video frame rate**. A browser doesn't say it, so
   without one, video plays only where there are no frames.
+- **Play video from here.** Where a slot's clips all fit the player's
+  timeline but there's too much video to play in a few seconds, the bubble
+  over the picture offers "▶ Play video from" the playhead instead of "Zoom
+  in for the video". It plays at real time, on through the slot's clips,
+  with the clip playing lit on the timeline; ▶ and the timeline drive the
+  video until "Show stills". Zoom is still offered when there are more clips
+  than the timeline can show.
+- As thumbnails, a clip with no frame of its own is a plain bar, not the
+  picture from the clip before it.
+- A clip played to its end goes on to the clip right after it. Before, it
+  could skip that clip: a clip's end is the next one's start, and playback
+  moved on from there.
 - A **Video** demo dashboard, on a camera the demo stack generates: a
   minute of video a minute and a still every 2 minutes, with the time burnt
   into every frame.

@@ -15,7 +15,8 @@ import type { Clip, Frame, TimeWindow } from '../types';
  * the stills under it are left out. Zoomed out, when it's longer than that,
  * the slot is played as a slot of frames is: its stills, sampled to what
  * fits, and where there are none under a clip, the video's own frames at
- * evenly spaced stops.
+ * evenly spaced stops. A video session (`session`, the player's "Play video
+ * from here") plays it anyway, as long as every clip still fits the view.
  * A clip is used only where it adds frames to the stills: where its frames
  * are denser than the host's stills over the same stretch (addsFrames), by
  * the frame rate the data gives it; with none, only where there are no
@@ -116,6 +117,10 @@ export class Reel {
   /** the most items the view can tell apart (the player's ticks): video is
    * played only when every clip in the slot is one of them */
   capacity = Infinity;
+  /** a video session: the viewer chose to watch the slot's video, however
+   * long (the player's "Play video from here"); its clips play over the
+   * stills, at real time, while they all fit the view */
+  session = false;
   private seq = 0;
 
   /** `seed`: a frame to show until the reel loads (the one clicked); it's
@@ -221,10 +226,22 @@ export class Reel {
    * frames are; leaving clips out would break the video's flow). Its length
    * unknown yet, 1. */
   videoRate(): number | null {
-    if (this.clipSpans().length > this.capacity) {return null;}
+    if (!this.fits()) {return null;}
     const v = this.videoSeconds();
+    if (this.session && v !== null && v > PLAY_TARGET_S * MAX_RATE) {return 1;}
     if (v === null || v <= PLAY_TARGET_S) {return 1;}
     return v <= PLAY_TARGET_S * MAX_RATE ? v / PLAY_TARGET_S : null;
+  }
+
+  /** every clip in the slot is one the view can show: none is left out */
+  fits(): boolean {
+    return this.clipSpans().length <= this.capacity;
+  }
+
+  /** the slot's video fits the view but is too long to watch in a few
+   * seconds: it plays only in a video session */
+  long(): boolean {
+    return !this.session && this.clipSpans().length > 0 && this.fits() && this.videoRate() === null;
   }
 
   /** the clips' parts that play over the stills: all, while the slot's
@@ -233,13 +250,11 @@ export class Reel {
     return this.videoRate() === null ? [] : this.clipSpans();
   }
 
-  /** the picture for a clip's part (the still nearest its start, within
-   * it, else the one in force there): our thumbnails are the stills */
+  /** the picture for a clip's part: the first still within it; none when
+   * no still was taken in it (a still from before it would picture another
+   * clip's time) */
   stillFor(c: ClipSpan): Frame | null {
-    const inside = this.frames.find((f) => f.ts >= c.from && f.ts < c.to);
-    if (inside) {return inside;}
-    const j = frameIndexAt(this.frames, c.from);
-    return j >= 0 ? this.frames[j] : null;
+    return this.frames.find((f) => f.ts >= c.from && f.ts < c.to) ?? null;
   }
 
   /** the watched clip's part of the slot in force at t, if any */

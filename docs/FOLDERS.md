@@ -90,10 +90,12 @@ clip with about one frame per frame adds nothing, and is left out: the player
 shows the frames, sharper and at their own times. Without a frame rate,
 video plays only where there are no frames.
 
-A slot is never shorter than the time between frames, and the player plays at
-most 160 s of video in a slot. So real-time video beside frames 3 minutes or
-more apart can't be played yet: the player offers to zoom in, but the slots
-don't get shorter. Frames every 2 minutes or less work.
+A slot is never shorter than the time between frames, and the player plays a
+slot's video by itself only up to 160 s of it (ten seconds at 16×). With
+frames every 2 minutes or less, real-time video plays as soon as the slot
+opens. With frames further apart, the slot holds more video than that: the
+player offers "▶ Play video from" the playhead, which plays it at real time,
+on through the slot's clips, until "Show stills".
 
 The demo's **Video** dashboard reads
 a folder the demo stack generates, with clips that do add frames

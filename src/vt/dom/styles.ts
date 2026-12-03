@@ -363,6 +363,14 @@ const CSS = `
 .ktl-pop.player .stage video.spare { display:none !important; }
 .ktl-pop.player .tick.clip-start { height:100%; width:2px; background:var(--ktl-link); opacity:.9; }
 .ktl-pop.player .thumb.clip { border-left:2px solid var(--ktl-link); }
+/* a clip with no still taken in it: a plain bar, not another time's picture */
+.ktl-pop.player .thumb.plain { background:var(--ktl-link); opacity:.35; }
+/* video playing here: the clip the playhead is in lit, the rest dimmed */
+.ktl-pop.player .scrub.lit-clip .lane:not(.lit), .ktl-pop.player .scrub.lit-clip .thumb:not(.lit),
+.ktl-pop.player .scrub.lit-clip .tick { filter:brightness(.55); }
+.ktl-pop.player .scrub.lit-clip .lane.clip.lit { opacity:.95; }
+.ktl-pop.player .scrub.lit-clip .thumb.plain.lit { opacity:.8; }
+.ktl-pop.player .scrub.lit-clip .thumb.lit { box-shadow:inset 0 0 0 2px var(--ktl-link); }
 .ktl-pop.player.no-stills button[data-a="style-ticks"], .ktl-pop.player.no-stills button[data-a="style-thumbs"] { display:none; }
 /* video this scale can't show: a bubble over the picture, just above the
  * timeline; pressed, it zooms the dashboard to the slot as Zoom does */

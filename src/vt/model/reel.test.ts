@@ -171,11 +171,34 @@ describe('a slot\'s video, zoomed out (M10c)', () => {
     expect(r.at(at(14))).toMatchObject({ kind: 'frame', frame: { url: 'f14' } });
   });
 
-  test('each clip\'s picture: the still nearest its start, within it, else the one in force there', async () => {
+  test('each clip\'s picture: a still taken in it; none when none was (not another time\'s)', async () => {
     const r = await loaded(1 / 1000, all, [{ from: at(12.5), to: at(13.5), url: 'a', fps: 25 }, { from: at(10.5), to: at(11), url: 'b', fps: 25 }]);
     const [b, a] = r.clipSpans();
     expect(r.stillFor(a)!.url).toBe('f13');
-    expect(r.stillFor(b)!.url).toBe('f9');
+    expect(r.stillFor(b)).toBeNull();
+  });
+
+  /* "Play video from here": the viewer chose to watch video too long for a
+   * few seconds; it plays, at real time, but never with clips left out */
+  test('a video session plays video too long to watch, at real time, while every clip fits', async () => {
+    const minutes = Array.from({ length: 10 }, (_, i) => ({ from: at(10 + i), to: at(11 + i), url: `m${i}.mp4`, fps: 25 }));
+    const r = await loaded(1 / 1000, all, minutes);   // real time: 600 s of video
+    r.capacity = 20;
+    expect(r.videoRate()).toBeNull();
+    expect(r.long()).toBe(true);
+    expect(r.watched()).toEqual([]);
+    r.session = true;
+    expect(r.long()).toBe(false);
+    expect(r.videoRate()).toBe(1);
+    expect(r.watched()).toHaveLength(10);
+    expect(r.clipAt(at(12.5))).toMatchObject({ clip: { url: 'm2.mp4' } });
+    // dropped: no session plays it
+    r.capacity = 5;
+    expect(r.fits()).toBe(false);
+    expect(r.videoRate()).toBeNull();
+    expect(r.watched()).toEqual([]);
+    r.session = false;
+    expect(r.long()).toBe(false);
   });
 });
 

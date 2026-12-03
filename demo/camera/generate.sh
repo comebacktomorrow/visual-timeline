@@ -18,8 +18,9 @@ OUT=${OUT:-/out}
 HOST=${HOST:-cam}
 KEEP_MIN=${KEEP_MIN:-150}
 # The strip's slots are a still's time at least, and the player plays a
-# slot's video only up to 160 s of it (MAX_RATE x PLAY_TARGET_S in
-# src/vt/model/reel.ts): two minutes of real-time video fits, five don't.
+# slot's video by itself only up to 160 s of it (MAX_RATE x PLAY_TARGET_S in
+# src/vt/model/reel.ts): two minutes of real-time video plays when the slot
+# opens; more plays from the player's "Play video from" bubble.
 STILL_MIN=${STILL_MIN:-2}
 FPS=25
 FONT=/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf

@@ -151,13 +151,22 @@ stretches the strip draws.
   video in about ten seconds.
 - **Several clips in a slot** play one after another, the next loading
   while one plays, like a stream's segments. Each has a tick where it starts
-  and, as thumbnails, the frame nearest its start.
+  and, as thumbnails, a frame taken during it. A clip with no frame of its
+  own is a plain bar, not a picture from another time.
 - **Zoomed out**, video is played whole or not at all: never with clips left
   out, which would break its flow. A slot holding more video than plays in
   ten seconds at 16×, or more clips than its timeline can show, plays its
   frames as a slot of many frames does, with the video as a bar under them.
-  A "Zoom in for the video" bubble over the picture zooms the dashboard to
-  the slot, as Zoom does.
+  - **More clips than the timeline can show:** a "Zoom in for the video"
+    bubble over the picture zooms the dashboard to the slot, as Zoom does.
+  - **Every clip fits, but the video is too long:** the bubble says
+    "▶ Play video from" the playhead's time. Pressed, the video plays from
+    there (or from the next clip after it) at real time, on through the
+    slot's clips and round again at its end. The clip playing is lit on the
+    timeline and the rest dimmed. ▶ plays and pauses the video, a pause
+    stays on the video's frame, and clicking or dragging the timeline moves
+    the video's playhead. "Show stills", in the bubble's place, goes back to
+    the frames; ‹‹ ›› and closing the player do too.
 
 The player asks for one slot's frames when it needs them, by running the
 panel's own query again for just that slot, no finer than it can draw.
