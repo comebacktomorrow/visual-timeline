@@ -311,6 +311,43 @@ describe('a clip that adds no frames is no clip', () => {
     expect((await reelOf(stills(10), [{ from: 0, to: DAY, url: 'day.mp4', fps: 60 }], sl, 7)).clipSpans()).toHaveLength(1);
   });
 
+  describe('a day in one slot: a clip a minute at 25 fps, a still every 2 minutes', () => {
+    const day = { from: 0, to: DAY };
+    const minutes = (fps?: (i: number) => number | undefined) =>
+      Array.from({ length: 24 * 60 }, (_, i) => ({ from: at(i), to: at(i + 1), url: `m${i}.mp4`, fps: fps ? fps(i) : 25 }));
+
+    test('every clip, each judged against its own stills', async () => {
+      const r = await reelOf(stills(2), minutes(), day, 60);
+      expect(r.clipSpans()).toHaveLength(24 * 60);
+      // every other clip with no frame rate: those are left out, the rest kept
+      const half = await reelOf(stills(2), minutes((i) => (i % 2 ? undefined : 25)), day, 60);
+      expect(half.clipSpans().map((c) => c.clip.url)).toEqual(Array.from({ length: 12 * 60 }, (_, i) => `m${i * 2}.mp4`));
+    });
+
+    test('worked out once, until its clips, frames or length change', async () => {
+      const r = await reelOf(stills(2), minutes(), day, 60);
+      const spans = r.clipSpans();
+      expect(r.clipSpans()).toBe(spans);
+      r.ratio = 2 / 1000;
+      expect(r.clipSpans()).not.toBe(spans);
+      r.ratio = null;
+      expect(r.clipSpans()).toEqual([]);
+    });
+
+    test('what the player asks every frame stays quick: 200 frames well under a second', async () => {
+      const r = await reelOf(stills(2), minutes(), day, 60);
+      r.session = true;
+      const t0 = performance.now();
+      for (let i = 0; i < 200; i++) {
+        const t = at(600) + i * 40;
+        r.at(t);
+        r.long();
+        r.clipAt(t);
+      }
+      expect(performance.now() - t0).toBeLessThan(500);
+    });
+  });
+
   test('the threshold: at its frame rate, at least MIN_FRAMES_PER_STILL frames per still', async () => {
     expect(MIN_FRAMES_PER_STILL).toBe(2);
     // stills every 10 minutes: an hour's slot holds 6 (10:00 the one in

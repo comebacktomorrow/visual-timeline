@@ -122,6 +122,9 @@ export class Reel {
    * stills, at real time, while they all fit the view */
   session = false;
   private seq = 0;
+  /** clipSpans, worked out once for these frames, clips and ratio (each
+   * is replaced, never changed in place, when it changes) */
+  private spansFor: { frames: Frame[]; clips: Clip[]; ratio: number | null; spans: readonly ClipSpan[] } | null = null;
 
   /** `seed`: a frame to show until the reel loads (the one clicked); it's
    * not kept once the slot's own frames arrive */
@@ -166,8 +169,12 @@ export class Reel {
   /** the clips' parts of the slot that add frames to its stills
    * (addsFrames), in order, not overlapping (where two overlap, the later
    * one from its start) */
-  clipSpans(): ClipSpan[] {
-    return this.allSpans().filter((c) => this.addsFrames(c));
+  clipSpans(): readonly ClipSpan[] {
+    const k = this.spansFor;
+    if (k && k.frames === this.frames && k.clips === this.clips && k.ratio === this.ratio) {return k.spans;}
+    const spans = this.addsFrames(this.allSpans());
+    this.spansFor = { frames: this.frames, clips: this.clips, ratio: this.ratio, spans };
+    return spans;
   }
 
   /** every clip's part of the slot, whether it adds frames or not */
@@ -182,24 +189,31 @@ export class Reel {
     return out;
   }
 
-  /** whether a clip's part adds frames to the host's stills: its frames
-   * (its length times its frame rate) are at least MIN_FRAMES_PER_STILL per
-   * still over the same stretch, from the still in force at its start (or
-   * the clip's start, if later) to its end. Over no stills, it does. Over
-   * stills, a clip with no frame rate never does, and one whose length
-   * (ratio) is unknown doesn't yet: the stills show until it's known. */
-  addsFrames(c: ClipSpan): boolean {
-    let stills = 0;
-    let from = c.from;
-    for (const f of this.frames) {
-      if (f.ts >= c.to) {break;}
-      if (f.ts > c.from) {stills += f.count && f.count > 1 ? f.count : 1;}
-      else { stills = 1; from = Math.max(c.clip.from, f.ts); }
-    }
-    if (!stills) {return true;}
-    const fps = c.clip.fps;
-    if (!fps || !(fps > 0) || this.ratio === null) {return false;}
-    return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
+  /** the clip parts (in order, not overlapping) that add frames to the
+   * host's stills: a part's frames (its length times its frame rate) are at
+   * least MIN_FRAMES_PER_STILL per still over the same stretch, from the
+   * still in force at its start (or the clip's start, if later) to its end.
+   * Over no stills, it does. Over stills, a clip with no frame rate never
+   * does, and one whose length (ratio) is unknown doesn't yet: the stills
+   * show until it's known. One sweep over the parts and the frames
+   * together. */
+  private addsFrames(parts: ClipSpan[]): ClipSpan[] {
+    const fs = this.frames;
+    let j = 0;
+    let inForce: Frame | null = null;
+    return parts.filter((c) => {
+      while (j < fs.length && fs[j].ts <= c.from) {inForce = fs[j++];}
+      let stills = inForce ? 1 : 0;
+      const from = inForce ? Math.max(c.clip.from, inForce.ts) : c.from;
+      for (let i = j; i < fs.length && fs[i].ts < c.to; i++) {
+        const n = fs[i].count;
+        stills += n && n > 1 ? n : 1;
+      }
+      if (!stills) {return true;}
+      const fps = c.clip.fps;
+      if (!fps || !(fps > 0) || this.ratio === null) {return false;}
+      return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
+    });
   }
 
   /** the stretches over the slot, but a clip that adds no frames is no
@@ -246,7 +260,7 @@ export class Reel {
 
   /** the clips' parts that play over the stills: all, while the slot's
    * video is short enough to watch; none when it's sampled */
-  watched(): ClipSpan[] {
+  watched(): readonly ClipSpan[] {
     return this.videoRate() === null ? [] : this.clipSpans();
   }
 
