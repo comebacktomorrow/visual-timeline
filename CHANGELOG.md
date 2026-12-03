@@ -27,8 +27,7 @@ submission. 2.0.0 follows with the same notes.
   thumbnails, played within the slot. Resting on a slot plays them in the
   magnifier.
 - **Video clips, experimental.** A `video` field, or the folder's Video path
-  template, gives hosts clips the player plays over their frames (NASA's
-  daily Sun movies on the demo).
+  template, gives hosts clips the player plays over their frames.
 - **Fewer assumptions about feeds:** irregular feeds, eras from a changing
   cadence, wide tables, and header chips you choose.
 - **Three live demo dashboards** on public data: USGS river and volcano
@@ -85,8 +84,7 @@ submission. 2.0.0 follows with the same notes.
   nearest its start).
 - **Video from a folder** (M11, experimental). The HTTP folder connection's
   **Video path template** finds clips beside the frames; each spans its
-  name's finest time (a day with `{DD}`, an hour with `{HH}`). The demo's
-  **The Sun** plays NASA SDO's daily movies over its stills.
+  name's finest time (a day with `{DD}`, an hour with `{HH}`).
 - Fixed: a panel whose query brought new clips but no new frames kept its
   old clips.
 

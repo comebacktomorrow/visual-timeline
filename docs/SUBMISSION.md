@@ -160,7 +160,7 @@ offers one):
   3. CONFIGURE
      - Connections > Data sources > Add new data source > Visual Timeline.
      - Demo data: choose Demo data as the Connection and click Save & test. Expected: "Demo data is on: queries return built-in demo hosts and frames." On the data source's Dashboards tab, import the "Visual Timeline" starter dashboard.
-     - HTTP folder: choose HTTP folder, set the folder URL, listing format and path template (docs/FOLDERS.md), and click Save & test, which reports the frames and hosts found in the last 24 hours. A public example: folder URL https://sdo.gsfc.nasa.gov/assets/img, listing HTML links, template browse/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_{HH}{mm}{ss}_{variant}_{host}.jpg, small images 512, large 2048 (NASA's Sun images); optionally, video path template dailymov/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_1024_{host}.mp4 (a movie of each day, experimental).
+     - HTTP folder: choose HTTP folder, set the folder URL, listing format and path template (docs/FOLDERS.md), and click Save & test, which reports the frames and hosts found in the last 24 hours. A public example: folder URL https://sdo.gsfc.nasa.gov/assets/img, listing HTML links, template browse/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_{HH}{mm}{ss}_{variant}_{host}.jpg, small images 512, large 2048 (NASA's Sun images).
      - Any other data source: add a Visual Timeline panel and query a data source whose rows have a time, an image URL and a host (docs/DATA-SOURCES.md).
 
   4. USE
