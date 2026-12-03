@@ -81,9 +81,7 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
       d.style.width = Math.max(0, Math.min(100, xOf(iv.to)) - Math.max(0, xOf(iv.from))) + '%';
       lanes.appendChild(d);
     }
-    lit = null;
     clipEls = [];
-    scrub.classList.remove('lit-clip');
     // a clip's part: a plain bar, the video's own timeline
     for (const c of reel.clipSpans()) {
       const d = document.createElement('div');
@@ -150,24 +148,27 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
     head(lastT);
   }
 
-  /* the playhead; while video plays here, the clip it's in lit and the rest
-   * of the timeline dimmed */
+  /* the playhead; while video plays here, the clip it's in lit (boxed, as
+   * pictures) and the timeline either side of it shaded; anywhere else,
+   * none. Worked out afresh each time (a redraw, a new slot, Show stills),
+   * written only where it changes: it runs every frame while video plays. */
   let lastT = NaN;
-  let lit: { from: number; to: number } | null = null;
   let clipEls: Array<{ from: number; to: number; el: HTMLElement }> = [];
+  const setStyle = (el: HTMLElement, k: 'left' | 'width', v: string) => { if (el.style[k] !== v) {el.style[k] = v;} };
   function head(t: number): void {
     lastT = t;
-    headEl.style.left = xOf(t) + '%';
+    setStyle(headEl, 'left', xOf(t) + '%');
     const c = Number.isNaN(t) ? null : host.reel().clipAt(t);
-    if (c?.from === lit?.from && c?.to === lit?.to) {return;}
-    lit = c ? { from: c.from, to: c.to } : null;
-    scrub.classList.toggle('lit-clip', !!c);
-    for (const x of clipEls) {x.el.classList.toggle('lit', !!c && x.from === c.from && x.to === c.to);}
+    if (scrub.classList.contains('lit-clip') !== !!c) {scrub.classList.toggle('lit-clip', !!c);}
+    for (const x of clipEls) {
+      const on = !!c && x.from === c.from && x.to === c.to;
+      if (x.el.classList.contains('lit') !== on) {x.el.classList.toggle('lit', on);}
+    }
     const [a, z] = shades;
-    a.style.left = '0%';
-    a.style.width = c ? Math.max(0, xOf(c.from)) + '%' : '0%';
-    z.style.left = c ? Math.min(100, xOf(c.to)) + '%' : '100%';
-    z.style.width = c ? Math.max(0, 100 - xOf(c.to)) + '%' : '0%';
+    setStyle(a, 'left', '0%');
+    setStyle(a, 'width', c ? Math.max(0, xOf(c.from)) + '%' : '0%');
+    setStyle(z, 'left', c ? Math.min(100, xOf(c.to)) + '%' : '100%');
+    setStyle(z, 'width', c ? Math.max(0, 100 - xOf(c.to)) + '%' : '0%');
   }
 
   // the scrubber follows the mouse, as the strip does (pausing playback);

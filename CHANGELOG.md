@@ -18,10 +18,10 @@
   video until "Show stills". Zoom is still offered when there are more clips
   than the timeline can show.
 - In the player's thumbnails, the pictures are the slot's frames, including
-  those under a clip, and each clip is a region drawn over them at its own
-  times. Frames and clips no longer have to line up: before, each clip took
-  one picture, so a clip with no frame of its own borrowed the one before
-  it, and a long clip hid the frames under it.
+  those under a clip, and while video shows, the clip at the playhead is
+  boxed over them at its own times. Frames and clips no longer have to line
+  up: before, each clip took one picture, so a clip with no frame of its own
+  borrowed the one before it, and a long clip hid the frames under it.
 - The window's last slot, when it shows a frame taken on the window's very
   end, opens the player on that frame. It opened a moment before it.
 - A clip played to its end goes on to the clip right after it. Before, it

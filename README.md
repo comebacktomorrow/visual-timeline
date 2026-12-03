@@ -154,9 +154,10 @@ stretches the strip draws.
 - **Several clips in a slot** play one after another, the next loading
   while one plays, like a stream's segments. Each has a tick where it starts.
   As thumbnails, the pictures are the slot's frames, each running to the
-  next, and each clip is a region over them at its own times, so frames and
-  clips needn't line up: a frame every 2 minutes under a clip a minute, or
-  several frames under one long clip.
+  next, so frames and clips needn't line up: a frame every 2 minutes under a
+  clip a minute, or several frames under one long clip. While video shows,
+  the clip at the playhead is boxed, at its own times, and the rest of the
+  timeline is shaded.
 - **Zoomed out**, video is played whole or not at all: never with clips left
   out, which would break its flow. A slot holding more video than plays in
   ten seconds at 16×, or more clips than its timeline can show, plays its

@@ -662,6 +662,20 @@ describe('the preview player', () => {
         expect(el.querySelector('.stage img')!.getAttribute('src')).toBe('f31.jpg');
       });
 
+      test('ended, nothing of it stays on the timeline: no clip lit, no shading', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        press('style-thumbs');
+        bubble().click();
+        const shaded = () => [...el.querySelectorAll('.shade')].map((e) => (e as HTMLElement).style.width);
+        expect(shaded()).toEqual(['20%', '20%']);
+        expect(el.querySelectorAll('.clip-region.lit')).toHaveLength(1);
+        bubble().click();   // Show stills
+        expect(shaded()).toEqual(['0%', '0%']);
+        expect(el.querySelectorAll('.lit')).toHaveLength(0);
+        expect(el.querySelector('.scrub')!.classList.contains('lit-clip')).toBe(false);
+      });
+
       test('‹‹ ›› end it', async () => {
         teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
         await flush();
