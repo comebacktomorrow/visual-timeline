@@ -141,7 +141,9 @@ stretches the strip draws.
   ("showing 57 of 456"), and highlights Zoom.
 - The large image loads once the playhead settles; Esc or ✕ closes.
 - **Video** (experimental, below): where a clip covers the slot, it plays over the
-  frames. Its part of the timeline is a plain bar to hover or drag through,
+  frames. Video is watched here, in the player: the dashboard's timeline is
+  drawn from the frames alone, and clips never change its slots or pictures
+  (a slot with video and no frame is only marked as video). Its part of the timeline is a plain bar to hover or drag through,
   ▶ plays it (round again at the slot's end), and the bar gains sound
   (muted by default) and HD/SD (when the clip has a larger version), both
   remembered. The speed button becomes the video's speed: 1× to start (scrub
