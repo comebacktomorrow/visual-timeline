@@ -209,6 +209,7 @@ export interface RecordRow {
   video?: string;
   videoHi?: string;
   videoEnd?: number;
+  videoFps?: number;
 }
 
 export function recordsToFrame(rows: RecordRow[], refId: string): DataFrame {
@@ -232,6 +233,8 @@ export function recordsToFrame(rows: RecordRow[], refId: string): DataFrame {
         { name: 'video_end', type: FieldType.time, values: rows.map((r) => r.videoEnd ?? null) },
       ] : []),
       ...(rows.some((r) => r.videoHi) ? [{ name: 'video_hi', type: FieldType.string, values: rows.map((r) => r.videoHi ?? null) }] : []),
+      // its frame rate, when the source says (the folder's Video frame rate)
+      ...(rows.some((r) => r.videoFps) ? [{ name: 'video_fps', type: FieldType.number, values: rows.map((r) => r.videoFps ?? null) }] : []),
     ],
   });
 }

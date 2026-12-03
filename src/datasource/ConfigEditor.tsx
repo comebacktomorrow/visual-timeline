@@ -37,6 +37,8 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
   const text = (key: keyof VisualTimelineOptions) => (e: ChangeEvent<HTMLInputElement>) => set({ [key]: e.target.value });
   const tplError = templateError(jsonData.template);
   const videoError = templateError(jsonData.videoTemplate, 'video path template');
+  const fpsRaw = String(jsonData.videoFps ?? '').trim();
+  const fpsError = fpsRaw && !(Number(fpsRaw) > 0) ? 'A number of frames a second, such as 25' : undefined;
 
   return (
     <div data-testid="vt-datasource-config">
@@ -92,6 +94,14 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
               description="Optional: where video clips live below the folder, named like the frames. A clip covers its name's finest time: a day's movie with {DD}, an hour's with {HH}. The preview plays it over the frames."
             >
               <Input id="vt-video-template" width={60} value={jsonData.videoTemplate || ''} placeholder="{host}/{YYYY}-{MM}-{DD}.mp4" onChange={text('videoTemplate')} />
+            </Field>
+            <Field
+              label="Video frame rate (fps)"
+              invalid={!!fpsError}
+              error={fpsError}
+              description="The clips' frames a second (a browser doesn't say). Video plays over the frames only where it has at least two of its frames per frame. Empty: video plays only where there are no frames."
+            >
+              <Input id="vt-video-fps" width={30} value={String(jsonData.videoFps ?? '')} placeholder="25" onChange={text('videoFps')} />
             </Field>
             <Field label="Time zone" description="The zone the times in names are in: an IANA name such as Australia/Brisbane. Empty: UTC.">
               <Input id="vt-timezone" width={30} value={jsonData.timezone || ''} placeholder="UTC" onChange={text('timezone')} />

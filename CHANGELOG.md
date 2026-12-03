@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Video clips play only where they add frames.** A clip plays over a
+  host's frames only where it has at least two of its frames per frame over
+  the same stretch. A clip with about a frame per frame, like NASA SDO's
+  daily movie, is left out, and the player and the flipbook show the frames.
+  The frames also show until a clip's length is known.
+- **A video's frame rate comes from the data:** a `video_fps` field, or the
+  HTTP folder's new **Video frame rate**. A browser doesn't say it, so
+  without one, video plays only where there are no frames.
+- A **Video** demo dashboard, on a camera the demo stack generates: a
+  minute of video a minute and a still every 2 minutes, with the time burnt
+  into every frame.
+
 ## 2.0.0-rc.1 (2026-12-02)
 
 The 2.0 pre-release: for trying on a real Grafana before the catalog
@@ -314,14 +328,6 @@ submission. 2.0.0 follows with the same notes.
 - CI's advisory accept list moved from `osv-scanner.toml` to
   `.github/audit-accept.toml`, so the catalog validator stops warning that
   `osv-scanner.toml` is ignored.
-- Video clips are used only where they add frames: where a host's clip has
-  more frames than its stills over the same stretch (counted at 25 a second,
-  at least two per still). A clip with about a frame per still, like NASA
-  SDO's daily movie, is left out, and the player and the flipbook show the
-  stills. The stills also show until a clip's length is known.
-- A **Video** demo dashboard, on a camera the demo stack generates: a
-  minute of video a minute and a still every 2 minutes, with the time burnt
-  into every frame.
 
 ## 1.2.3 (2026-10-16)
 

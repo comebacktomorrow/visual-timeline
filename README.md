@@ -198,7 +198,8 @@ docker compose -f demo/docker-compose.yml up
 The first run builds the plugin, so it takes a few minutes. The dashboard has
 a timeline, two multiview grids and a time series panel to show the shared
 crosshair, all on the built-in demo data. Port 3300 taken? Prefix the command
-with `DEMO_PORT=3301`.
+with `DEMO_PORT=3301`. The Video dashboard's camera (below) uses port 3310:
+for another, prefix `DEMO_CAMERA_PORT=3311` too (its data source follows).
 
 Three more dashboards there read real, public feeds (they need internet access):
 
@@ -223,7 +224,8 @@ stack makes up. ffmpeg writes a minute of video every minute (25 frames a
 second) and a still every 2 minutes, with the UTC time to the millisecond
 burnt into every frame, so you can check that the picture matches the
 player's time. It keeps the last 150 minutes, about 50 MB, and serves them
-on port 3310 (taken? prefix the command with `DEMO_CAMERA_PORT=3311`).
+on port 3310. Its data source gives the clips' frame rate (25), so they play
+over the stills.
 
 ## Filter by site, host and tag
 
@@ -257,16 +259,16 @@ TestData, or the Visual Timeline data source's Demo data. The image is a URL tha
 viewer's browser can load (public, or signed by whatever answered the query)
 or Base64 image data. The panel never signs or proxies images itself.
 
-| Field         | Usual names                                                        |                                                                                                                              |
-| ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Time          | the first time field, or `time`, `timestamp`                       | required                                                                                                                     |
-| Image         | `image`, `url`                                                     | required                                                                                                                     |
-| Host          | `host`, `source`, `camera`; or a `host` label; or the query's name | required                                                                                                                     |
-| Site          | `site`, or a `site` label                                          | optional                                                                                                                     |
-| Preview image | `image_hi`, `preview`                                              | optional, for the click-in preview                                                                                           |
-| Cadence       | `cadence` (milliseconds)                                           | optional; otherwise the typical gap between frames. A value that changes over time draws each pace on its own grid (an era). |
-| Host details  | `timezone`, `location`, `tags`; or labels on the image field       | optional, shown in the host's header                                                                                         |
-| Video         | `video`, with `video_hi`, `video_end` or `video_duration` (ms)     | optional: a clip from the row's time, played in the preview (below)                                                          |
+| Field         | Usual names                                                                 |                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Time          | the first time field, or `time`, `timestamp`                                | required                                                                                                                     |
+| Image         | `image`, `url`                                                              | required                                                                                                                     |
+| Host          | `host`, `source`, `camera`; or a `host` label; or the query's name          | required                                                                                                                     |
+| Site          | `site`, or a `site` label                                                   | optional                                                                                                                     |
+| Preview image | `image_hi`, `preview`                                                       | optional, for the click-in preview                                                                                           |
+| Cadence       | `cadence` (milliseconds)                                                    | optional; otherwise the typical gap between frames. A value that changes over time draws each pace on its own grid (an era). |
+| Host details  | `timezone`, `location`, `tags`; or labels on the image field                | optional, shown in the host's header                                                                                         |
+| Video         | `video`, with `video_hi`, `video_end` or `video_duration` (ms), `video_fps` | optional: a clip from the row's time, played in the preview (below)                                                          |
 
 A **wide table** works too, as a SQL pivot returns it: one time column and an
 image column per host, each column named for its host (or carrying a `host`
@@ -311,14 +313,16 @@ way to set one up.
 - **The strip doesn't change**: frames still fill it. **Mark video on the
   strip** (a panel option, off by default) draws a thin line along its foot
   where the host has video.
-- **Video is used only where it adds frames.** Where a host's clips have no
-  more frames than its stills over the same stretch (a timelapse with a
-  frame per still), the player and the flipbook leave them out and show the
-  stills, as if there were no video. A browser doesn't say a video's frame
-  rate, so its frames are counted at 25 a second, and a clip has to come to
-  at least two of them per still. Until a clip's length is known (it's read
-  from the first clip's metadata), the stills show. A host with clips and no
-  stills plays its clips.
+- **Video is used only where it adds frames: give it a frame rate.** A
+  browser doesn't say a video's frame rate, so the data has to: a
+  `video_fps` field (frames a second), or the HTTP folder's **Video frame
+  rate**. Over the frames, a clip plays only where it has at least two of
+  its frames per frame (its length times its rate). One with about a frame
+  per frame (a timelapse taken as often as the stills) adds nothing, and
+  the player and the flipbook show the frames, as if there were no video.
+  **Without a frame rate, video plays only where there are no frames.**
+  Until a clip's length is known (read from the first clip's metadata),
+  the frames show. A host with clips and no frames plays its clips.
 - **The preview player plays the clip over the frames** (above). The hover
   flipbook plays a clip in the magnifier, muted, only when it comes in two
   sizes (`video` and `video_hi`): the smaller one. A clip of one size isn't

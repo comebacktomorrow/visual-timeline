@@ -1,5 +1,5 @@
 import { buildIntervals } from './intervals';
-import { clipTime, MIN_FRAMES_PER_STILL, Reel, VIDEO_FPS, videoTime, type ReelSource } from './reel';
+import { clipTime, MIN_FRAMES_PER_STILL, Reel, videoTime, type ReelSource } from './reel';
 import type { Clip, Frame } from '../types';
 
 const MIN = 60e3;
@@ -67,7 +67,7 @@ describe('a slot\'s reel', () => {
 
 describe('a slot\'s reel with a video clip (M10c)', () => {
   // a clip over 12-16: it plays over the stills 13-15, and covers part of the gap
-  const clip = { from: at(12), to: at(16), url: 'c.mp4' };
+  const clip = { from: at(12), to: at(16), url: 'c.mp4', fps: 25 };
   const withClip = (clips = [clip]) => source({ clips: async (from, to) => clips.filter((c) => c.to > from && c.from < to) });
   // a second of video a minute (its length known): 25 frames to the stills' one
   const loadedWith = async (clips = [clip]) => {
@@ -89,19 +89,19 @@ describe('a slot\'s reel with a video clip (M10c)', () => {
   });
 
   test('a slot that is all clip plays, and its one stop comes round again', async () => {
-    const r = await loadedWith([{ from: at(9), to: at(21), url: 'all.mp4' }]);
+    const r = await loadedWith([{ from: at(9), to: at(21), url: 'all.mp4', fps: 25 }]);
     expect(r.stops(100).map((t) => t / MIN)).toEqual([10]);
     expect(r.playable(100)).toBe(true);
     expect(r.cycle(at(15), 100)! / MIN).toBe(10);
   });
 
   test('overlapping clips: the later from its start', async () => {
-    const r = await loadedWith([{ from: at(10), to: at(18), url: 'a' }, { from: at(14), to: at(20), url: 'b' }]);
+    const r = await loadedWith([{ from: at(10), to: at(18), url: 'a', fps: 25 }, { from: at(14), to: at(20), url: 'b', fps: 25 }]);
     expect(r.clipSpans().map((c) => [c.clip.url, c.from / MIN, c.to / MIN])).toEqual([['a', 10, 14], ['b', 14, 20]]);
   });
 
   test('a time in a clip is its fraction of the video, real time or timelapse alike', () => {
-    const day = { from: 0, to: 864e5, url: 'day.mp4' };
+    const day = { from: 0, to: 864e5, url: 'day.mp4', fps: 25 };
     expect(videoTime(day, 432e5, 7)).toBeCloseTo(3.5);
     expect(clipTime(day, 3.5, 7)).toBeCloseTo(432e5);
     expect(videoTime(day, -5, 7)).toBe(0);
@@ -111,7 +111,7 @@ describe('a slot\'s reel with a video clip (M10c)', () => {
 
 describe('a slot\'s video, zoomed out (M10c)', () => {
   // the clip over 12-16 again: four minutes of the slot
-  const clip = { from: at(12), to: at(16), url: 'c.mp4' };
+  const clip = { from: at(12), to: at(16), url: 'c.mp4', fps: 25 };
   // no promise here, so a clip covers what would be no data
   const loaded = async (ratio: number | null, frames = all, clips = [clip]) => {
     const r = new Reel(source({
@@ -152,7 +152,7 @@ describe('a slot\'s video, zoomed out (M10c)', () => {
   });
 
   test('sampled with no stills under it: the video\'s own frames, a share of the stops', async () => {
-    const r = await loaded(1 / 1000, [fr(9)], [{ from: at(10), to: at(20), url: 'all.mp4' }]);
+    const r = await loaded(1 / 1000, [fr(9)], [{ from: at(10), to: at(20), url: 'all.mp4', fps: 25 }]);
     expect(r.videoRate()).toBeNull();
     expect(r.stops(5).map((t) => t / MIN)).toEqual([10, 12, 14, 16, 18]);
     expect(r.at(at(15))).toMatchObject({ kind: 'clip', span: { clip: { url: 'all.mp4' } } });
@@ -160,7 +160,7 @@ describe('a slot\'s video, zoomed out (M10c)', () => {
   });
 
   test('more clips than the view can show: the stills, never video with clips left out', async () => {
-    const hourly = Array.from({ length: 10 }, (_, i) => ({ from: at(10 + i), to: at(11 + i), url: `h${i}.mp4` }));
+    const hourly = Array.from({ length: 10 }, (_, i) => ({ from: at(10 + i), to: at(11 + i), url: `h${i}.mp4`, fps: 25 }));
     const r = await loaded(1 / (60 * 1000), all, hourly);   // a second of video a minute: 10 s in all
     r.capacity = 20;
     expect(r.videoRate()).toBe(1);
@@ -172,7 +172,7 @@ describe('a slot\'s video, zoomed out (M10c)', () => {
   });
 
   test('each clip\'s picture: the still nearest its start, within it, else the one in force there', async () => {
-    const r = await loaded(1 / 1000, all, [{ from: at(12.5), to: at(13.5), url: 'a' }, { from: at(10.5), to: at(11), url: 'b' }]);
+    const r = await loaded(1 / 1000, all, [{ from: at(12.5), to: at(13.5), url: 'a', fps: 25 }, { from: at(10.5), to: at(11), url: 'b', fps: 25 }]);
     const [b, a] = r.clipSpans();
     expect(r.stillFor(a)!.url).toBe('f13');
     expect(r.stillFor(b)!.url).toBe('f9');
@@ -201,7 +201,7 @@ describe('a clip that adds no frames is no clip', () => {
   };
 
   describe('NASA-like: a day in 7 s (a frame every 10 minutes at 20 fps), stills every 10 minutes', () => {
-    const day = [{ from: 0, to: DAY, url: 'day.mp4' }];
+    const day = [{ from: 0, to: DAY, url: 'day.mp4', fps: 20 }];
     test.each([
       ['an hour', { from: 10 * HOUR, to: 11 * HOUR }],
       ['ten minutes', { from: 10 * HOUR, to: 10 * HOUR + 10 * MIN }],
@@ -232,7 +232,7 @@ describe('a clip that adds no frames is no clip', () => {
   });
 
   describe('a real-time camera: a clip a minute at 25 fps, a still every 5 minutes', () => {
-    const minutes = Array.from({ length: 24 * 60 }, (_, i) => ({ from: at(i), to: at(i + 1), url: `m${i}.mp4` }));
+    const minutes = Array.from({ length: 24 * 60 }, (_, i) => ({ from: at(i), to: at(i + 1), url: `m${i}.mp4`, fps: 25 }));
     test.each([
       ['with a still', { from: 10 * HOUR, to: 10 * HOUR + MIN }],
       ['without one', { from: 10 * HOUR + 2 * MIN, to: 10 * HOUR + 3 * MIN }],
@@ -258,22 +258,39 @@ describe('a clip that adds no frames is no clip', () => {
     });
   });
 
-  test('a host with video and no stills: the video, its length known or not', async () => {
-    const day = [{ from: 0, to: DAY, url: 'day.mp4' }];
+  test('a host with video and no stills: the video, its length and frame rate known or not', async () => {
     const sl = { from: 10 * HOUR, to: 11 * HOUR };
-    for (const seconds of [null, 7]) {
-      const r = await reelOf([], day, sl, seconds);
-      expect(r.clipSpans()).toHaveLength(1);
-      expect(r.at(sl.from + MIN)).toMatchObject({ kind: 'clip' });
+    for (const day of [[{ from: 0, to: DAY, url: 'day.mp4', fps: 20 }], [{ from: 0, to: DAY, url: 'day.mp4' }]]) {
+      for (const seconds of [null, 7]) {
+        const r = await reelOf([], day, sl, seconds);
+        expect(r.clipSpans()).toHaveLength(1);
+        expect(r.at(sl.from + MIN)).toMatchObject({ kind: 'clip' });
+      }
     }
   });
 
-  test('the threshold: frames at VIDEO_FPS, at least MIN_FRAMES_PER_STILL per still', async () => {
-    expect(VIDEO_FPS).toBe(25);
+  test('no frame rate (the data doesn\'t say): never over stills, even real-time video', async () => {
+    const minutes = Array.from({ length: 24 * 60 }, (_, i) => ({ from: at(i), to: at(i + 1), url: `m${i}.mp4` }));
+    const sl = { from: 10 * HOUR, to: 10 * HOUR + MIN };
+    const r = await reelOf(stills(5), minutes, sl, 60);
+    expect(r.clipSpans()).toEqual([]);
+    expect(r.at(sl.from + 30e3)).toMatchObject({ kind: 'frame', frame: { url: 'f600' } });
+    // where the stills stop (13:00 to 14:00), it plays
+    const gap = await reelOf(stills(5), minutes, { from: 13 * HOUR + 10 * MIN, to: 13 * HOUR + 11 * MIN }, 60);
+    expect(gap.clipSpans()).toHaveLength(1);
+  });
+
+  test('its frame rate decides: the same 7 s day at 20 fps is a frame per still, at 60 about three', async () => {
+    const sl = { from: 10 * HOUR, to: 11 * HOUR };
+    expect((await reelOf(stills(10), [{ from: 0, to: DAY, url: 'day.mp4', fps: 20 }], sl, 7)).clipSpans()).toEqual([]);
+    expect((await reelOf(stills(10), [{ from: 0, to: DAY, url: 'day.mp4', fps: 60 }], sl, 7)).clipSpans()).toHaveLength(1);
+  });
+
+  test('the threshold: at its frame rate, at least MIN_FRAMES_PER_STILL frames per still', async () => {
     expect(MIN_FRAMES_PER_STILL).toBe(2);
     // stills every 10 minutes: an hour's slot holds 6 (10:00 the one in
     // force at its start), so it takes 12 frames' worth of video, 0.48 s
-    const day = [{ from: 0, to: DAY, url: 'day.mp4' }];
+    const day = [{ from: 0, to: DAY, url: 'day.mp4', fps: 25 }];
     const sl = { from: 10 * HOUR, to: 11 * HOUR };
     expect((await reelOf(stills(10), day, sl, 0.49 * 24)).clipSpans()).toHaveLength(1);
     expect((await reelOf(stills(10), day, sl, 0.47 * 24)).clipSpans()).toEqual([]);

@@ -34,8 +34,10 @@ can load; `image_hi` (optional) is a larger one for the click-in preview;
 under the panel's **Frame fields** when they differ.
 
 Video clips (M10c, experimental) are columns too: `video` (a clip starting at the row's
-time), `video_hi` (a larger version), and `video_end` (a time) or
-`video_duration` (ms). A row may have an image, a video or both:
+time), `video_hi` (a larger version), `video_end` (a time) or
+`video_duration` (ms), and `video_fps` (its frames a second: without it, a
+clip plays only where there are no images; README: Video clips). A row may
+have an image, a video or both:
 
 ```sql
 SELECT time, host, image, video, video_end

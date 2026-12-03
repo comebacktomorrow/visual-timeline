@@ -365,7 +365,8 @@ describe('the preview player', () => {
   describe('a video clip in the slot (M10c)', () => {
     // 10:31 to 10:34 recorded as a clip, with a larger version
     const clip = { from: at(31), to: at(34), url: 'c.webm', hi: 'c-hi.webm' };
-    const clipCtx = (clips: Clip[] = [clip]) => ctx({ clips: async (from, to) => clips.filter((c) => c.to > from && c.from < to) });
+    // at 25 fps, as the data says (a video_fps field): far more frames than the stills
+    const clipCtx = (clips: Clip[] = [clip]) => ctx({ clips: async (from, to) => clips.filter((c) => c.to > from && c.from < to).map((c) => ({ fps: 25, ...c })) });
     let played: number;
     beforeEach(() => {
       played = 0;

@@ -280,7 +280,7 @@ export const panelOptions: PanelOptionsSupplier<VisualTimelineOptions> = (builde
       path: 'videoField',
       name: 'Video (experimental)',
       category: ['Frame fields'],
-      description: 'Optional: a video clip that starts at the row\'s time; the click-in preview plays it over the frames. Empty: a field named video. Its end: a video_end field, else a video_duration (ms), else as long as the host\'s clips that say, else a frame\'s time.',
+      description: 'Optional: a video clip that starts at the row\'s time; the click-in preview plays it over the frames. Empty: a field named video. Its end: a video_end field, else a video_duration (ms), else as long as the host\'s clips that say, else a frame\'s time. Its frame rate: a video_fps field; without one, it plays only where there are no frames.',
       settings: { filter: (f) => f.type === FieldType.string },
     })
     .addFieldNamePicker({

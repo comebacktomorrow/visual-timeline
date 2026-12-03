@@ -120,7 +120,7 @@ describe('the hover flipbook', () => {
 
   test('a slot a clip covers plays the clip\'s part of it, not its stills; stopping stops it', async () => {
     const spans: Array<[string, number, number] | null> = [];
-    const clipSource = { ...source, clips: async () => [{ from: 15, to: 45, url: 'c.webm', hi: 'c-hi.webm' }] };
+    const clipSource = { ...source, clips: async () => [{ from: 15, to: 45, url: 'c.webm', hi: 'c-hi.webm', fps: 25 }] };
     const fb = makeFlipbook({
       ...target(),
       reel: (sl) => new Reel(clipSource, sl),

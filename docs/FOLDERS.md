@@ -23,6 +23,7 @@ needed: the folder's listing is the index.
 | **Listing**              | **HTML links** (Apache, nginx's default autoindex, lighttpd, Python's `http.server`, IIS), **JSON** (nginx `autoindex_format json`, Caddy `file_server browse`) or **S3 bucket** (a public bucket's `ListObjectsV2`). |
 | **Path template**        | Where frames live below the folder (below).                                                                                                                                                                           |
 | **Video path template**  | Experimental, optional: where video clips live below the folder, named like the frames (Video clips, below).                                                                                                          |
+| **Video frame rate**     | Experimental, optional: the clips' frames a second (Video clips, below). Empty: video plays only where there are no frames.                                                                                           |
 | **Expected every**       | Optional: how often each host takes a frame (`1m`, `30s`), as a promise. A frame missing past it is drawn red, as offline. Empty: no promise; a missing frame is never offline (below).                               |
 | **Time zone**            | The zone the times in names are in. Empty: UTC.                                                                                                                                                                       |
 | **Small / Large images** | With `{variant}`: its value for strips and grids, and for the click-in preview.                                                                                                                                       |
@@ -82,14 +83,24 @@ as for images. The preview player plays a clip over the frames it covers
 (README: Video clips). Frames are still what fill the strip, so keep them
 coming beside the video.
 
-Video is played only where it has more frames than the stills over the same
-stretch: counted at 25 frames a second, at least two per still. A clip with
-about one frame per still adds nothing, and is left out: the player shows the
-stills, sharper and at their own times. The demo's **Video** dashboard reads
+Set **Video frame rate** to the clips' frames a second: a browser doesn't
+say it. Video is played over the frames only where it has at least two of
+its frames per frame over the same stretch (its length times its rate). A
+clip with about one frame per frame adds nothing, and is left out: the player
+shows the frames, sharper and at their own times. Without a frame rate,
+video plays only where there are no frames.
+
+A slot is never shorter than the time between frames, and the player plays at
+most 160 s of video in a slot. So real-time video beside frames 3 minutes or
+more apart can't be played yet: the player offers to zoom in, but the slots
+don't get shorter. Frames every 2 minutes or less work.
+
+The demo's **Video** dashboard reads
 a folder the demo stack generates, with clips that do add frames
 (`demo/camera/generate.sh`): template
 `{host}/{YYYY}-{MM}-{DD}/{HH}{mm}{ss}_{variant}.jpg`, video
-`{host}/{YYYY}-{MM}-{DD}/{HH}{mm}.mp4` (each clip a minute), JSON listing.
+`{host}/{YYYY}-{MM}-{DD}/{HH}{mm}.mp4` (each clip a minute), frame rate 25,
+JSON listing.
 
 NASA's movies are about 13 MB each, from a slow server, with their index at
 the end of the file: the player shows the frame underneath, and says it's

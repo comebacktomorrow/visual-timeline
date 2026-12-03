@@ -17,7 +17,9 @@ import type { Clip, Frame, TimeWindow } from '../types';
  * fits, and where there are none under a clip, the video's own frames at
  * evenly spaced stops.
  * A clip is used only where it adds frames to the stills: where its frames
- * are denser than the host's stills over the same stretch (addsFrames).
+ * are denser than the host's stills over the same stretch (addsFrames), by
+ * the frame rate the data gives it; with none, only where there are no
+ * stills.
  * Elsewhere the slot is as if it had no clip: its stills, and its stretches
  * without one are gaps again. A clip over no stills always adds frames.
  * Pure: no DOM, no timers. */
@@ -91,13 +93,11 @@ export const PLAY_TARGET_S = 10;
 /** ...sped up at most this much (as fast as browsers play). */
 export const MAX_RATE = 16;
 
-/** A browser doesn't say a video's frame rate, so a clip's frames are
- * counted at this rate: PAL's, the middle of the usual 24 to 30... */
-export const VIDEO_FPS = 25;
-/** ...and a clip is used over the stills only where that gives it at least
- * this many frames per still. NASA SDO's daily movie has about one per
- * still (a frame every 10 minutes, as its stills), so it adds nothing; a
- * camera's real-time clip has hundreds. */
+/** A clip is used over the stills only where it has at least this many
+ * frames per still: its length times its frame rate (Clip.fps, which the
+ * data has to say: a browser doesn't). NASA SDO's daily movie has about one
+ * per still (a frame every 10 minutes, as its stills), so it adds nothing;
+ * a camera's real-time clip has hundreds. */
 export const MIN_FRAMES_PER_STILL = 2;
 
 const isGap = (k: IntervalKind) => k === 'dropped' || k === 'nodata' || k === 'paused';
@@ -177,11 +177,12 @@ export class Reel {
     return out;
   }
 
-  /** whether a clip's part adds frames to the host's stills: its frames (at
-   * VIDEO_FPS) are at least MIN_FRAMES_PER_STILL per still over the same
-   * stretch, from the still in force at its start (or the clip's start, if
-   * later) to its end. Over no stills, it does. Over stills, while its
-   * length (ratio) is unknown, not yet: the stills show until it's known. */
+  /** whether a clip's part adds frames to the host's stills: its frames
+   * (its length times its frame rate) are at least MIN_FRAMES_PER_STILL per
+   * still over the same stretch, from the still in force at its start (or
+   * the clip's start, if later) to its end. Over no stills, it does. Over
+   * stills, a clip with no frame rate never does, and one whose length
+   * (ratio) is unknown doesn't yet: the stills show until it's known. */
   addsFrames(c: ClipSpan): boolean {
     let stills = 0;
     let from = c.from;
@@ -191,8 +192,9 @@ export class Reel {
       else { stills = 1; from = Math.max(c.clip.from, f.ts); }
     }
     if (!stills) {return true;}
-    if (this.ratio === null) {return false;}
-    return (c.to - from) * this.ratio * VIDEO_FPS >= MIN_FRAMES_PER_STILL * stills;
+    const fps = c.clip.fps;
+    if (!fps || !(fps > 0) || this.ratio === null) {return false;}
+    return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
   }
 
   /** the stretches over the slot, but a clip that adds no frames is no

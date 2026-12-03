@@ -2098,7 +2098,6 @@ var VTCore = (() => {
   }
   var PLAY_TARGET_S = 10;
   var MAX_RATE = 16;
-  var VIDEO_FPS = 25;
   var MIN_FRAMES_PER_STILL = 2;
   var isGap = (k) => k === "dropped" || k === "nodata" || k === "paused";
   var Reel = class {
@@ -2186,11 +2185,12 @@ var VTCore = (() => {
       });
       return out;
     }
-    /** whether a clip's part adds frames to the host's stills: its frames (at
-     * VIDEO_FPS) are at least MIN_FRAMES_PER_STILL per still over the same
-     * stretch, from the still in force at its start (or the clip's start, if
-     * later) to its end. Over no stills, it does. Over stills, while its
-     * length (ratio) is unknown, not yet: the stills show until it's known. */
+    /** whether a clip's part adds frames to the host's stills: its frames
+     * (its length times its frame rate) are at least MIN_FRAMES_PER_STILL per
+     * still over the same stretch, from the still in force at its start (or
+     * the clip's start, if later) to its end. Over no stills, it does. Over
+     * stills, a clip with no frame rate never does, and one whose length
+     * (ratio) is unknown doesn't yet: the stills show until it's known. */
     addsFrames(c) {
       let stills = 0;
       let from = c.from;
@@ -2208,10 +2208,11 @@ var VTCore = (() => {
       if (!stills) {
         return true;
       }
-      if (this.ratio === null) {
+      const fps = c.clip.fps;
+      if (!fps || !(fps > 0) || this.ratio === null) {
         return false;
       }
-      return (c.to - from) * this.ratio * VIDEO_FPS >= MIN_FRAMES_PER_STILL * stills;
+      return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
     }
     /** the stretches over the slot, but a clip that adds no frames is no
      * clip: what it covered is no data again */

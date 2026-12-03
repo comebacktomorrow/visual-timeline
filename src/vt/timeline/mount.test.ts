@@ -103,9 +103,9 @@ describe('a timeline mount\'s teardown', () => {
 
   test('destroyed while a clip loops in the magnifier: the video is stopped and let go of', async () => {
     // the whole window is a clip in two sizes: the hover plays the smaller
-    // real time (its length as its metadata would say: jsdom loads no
-    // video), so it adds frames to the still a second
-    const clip: Clip = { from: FROM, to: TO, url: 'c.webm', hi: 'c-hi.webm' };
+    // real time at 25 fps (its length as its metadata would say: jsdom
+    // loads no video), so it adds frames to the still a second
+    const clip: Clip = { from: FROM, to: TO, url: 'c.webm', hi: 'c-hi.webm', fps: 25 };
     noteClipLength('c.webm', (TO - FROM) / 1000);
     const { inst, mag } = await mountAndRest(backend([clip]));
     await jest.advanceTimersByTimeAsync(DWELL_MS + 10);
