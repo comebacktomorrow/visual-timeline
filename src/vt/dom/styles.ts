@@ -365,7 +365,14 @@ const CSS = `
 .ktl-pop.player .lane.clip { background:var(--ktl-link); opacity:.45; }
 .ktl-pop.player .stage video.spare { display:none !important; }
 .ktl-pop.player .tick.clip-start { height:100%; width:2px; background:var(--ktl-link); opacity:.9; }
-.ktl-pop.player .thumb.clip { border-left:2px solid var(--ktl-link); }
+/* as pictures, each clip a region over the stills, at its own times: drawn
+ * only while it's the clip the playhead is in, as a box (where each clip
+ * starts is its tick) */
+.ktl-pop.player .clip-region { position:absolute; top:0; bottom:0; box-sizing:border-box; }
+.ktl-pop.player .clip-region.lit { box-shadow:inset 0 0 0 2px var(--ktl-link); }
+/* video playing here: the timeline either side of its clip shaded */
+.ktl-pop.player .shade { position:absolute; top:0; bottom:0; background:rgba(0,0,0,.45); pointer-events:none; }
+.ktl-pop.player .scrub.lit-clip .lane.clip.lit { opacity:.95; }
 .ktl-pop.player.no-stills button[data-a="style-ticks"], .ktl-pop.player.no-stills button[data-a="style-thumbs"] { display:none; }
 /* video this scale can't show: a bubble over the picture, just above the
  * timeline; pressed, it zooms the dashboard to the slot as Zoom does */

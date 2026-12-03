@@ -366,6 +366,17 @@ describe('video clips (M10c)', () => {
     expect(h.clips).toEqual([{ from: T0, to: T0 + H, url: 'https://vid/a.mp4', hi: 'https://vid/a-hi.mp4' }]);
   });
 
+  test('a video_fps field: each clip\'s frame rate, as the data says it', () => {
+    const t = createDataFrame({ fields: [
+      { name: 'time', type: FieldType.time, values: [T0, T0 + MIN, T0 + 2 * MIN] },
+      { name: 'host', type: FieldType.string, values: ['cam', 'cam', 'cam'] },
+      { name: 'video', type: FieldType.string, values: ['https://vid/a.mp4', 'https://vid/b.mp4', 'https://vid/c.mp4'] },
+      { name: 'video_fps', type: FieldType.number, values: [25, null, 0] },
+    ] });
+    const [h] = recordsFromSeries([t])!;
+    expect(h.clips!.map((c) => c.fps)).toEqual([25, undefined, undefined]);
+  });
+
   test('rows with only a video: a host of clips, its cadence their typical gap', () => {
     const t = createDataFrame({ fields: [
       { name: 'time', type: FieldType.time, values: [T0, T0 + H, T0 + 2 * H] },

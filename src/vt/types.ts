@@ -72,6 +72,10 @@ export interface Clip {
   to: number;
   url: string;
   hi?: string;
+  /* its frame rate, as the data says (a video_fps field, or the folder's
+   * Video frame rate): a browser doesn't say. Unset, it's never played over
+   * stills (Reel.addsFrames) */
+  fps?: number;
 }
 
 /* A span of a source's window on one grid (erasFor). reason and intended

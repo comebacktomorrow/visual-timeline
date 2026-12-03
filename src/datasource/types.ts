@@ -22,6 +22,9 @@ export interface VisualTimelineOptions extends DataSourceJsonData {
   /** HTTP folder: where video clips live, relative to the base (M11,
    * experimental). A clip spans the template's finest time unit. */
   videoTemplate?: string;
+  /** HTTP folder: the clips' frame rate (frames a second), which a browser
+   * doesn't say. Unset: video plays only where there are no stills. */
+  videoFps?: string | number;
   /** How often each host promises a frame ("1m"): a missing one is
    * offline. Empty: no promise (docs/TIMELINE-MODEL.md). */
   expectedEvery?: string;

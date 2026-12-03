@@ -93,7 +93,7 @@ export function makeFlipbook(
     // to watch: the stills, unless there are none
     const rate = reel.videoRate();
     const all = reel.clipSpans();
-    const spans = (rate === null ? all : reel.watched()).sort((a, z) => (z.to - z.from) - (a.to - a.from));
+    const spans = [...(rate === null ? all : reel.watched())].sort((a, z) => (z.to - z.from) - (a.to - a.from));
     const span = all.find((c) => c.from <= sl.ts && sl.ts < c.to) ?? spans[0];
     // a clip with a larger version: its url is the smaller one, fit for a
     // hover; one of a single size isn't loaded for one

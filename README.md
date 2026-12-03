@@ -143,7 +143,9 @@ stretches the strip draws.
   ("showing 57 of 456"), and highlights Zoom.
 - The large image loads once the playhead settles; Esc or ✕ closes.
 - **Video** (experimental, below): where a clip covers the slot, it plays over the
-  frames. Its part of the timeline is a plain bar to hover or drag through,
+  frames. Video is watched here, in the player: the dashboard's timeline is
+  drawn from the frames alone, and clips never change its slots or pictures
+  (a slot with video and no frame is only marked as video). Its part of the timeline is a plain bar to hover or drag through,
   ▶ plays it (round again at the slot's end), and the bar gains sound
   (muted by default) and HD/SD (when the clip has a larger version), both
   remembered. The speed button becomes the video's speed: 1× to start (scrub
@@ -152,14 +154,26 @@ stretches the strip draws.
   option, off by default) starts it instead at whatever plays the slot's
   video in about ten seconds.
 - **Several clips in a slot** play one after another, the next loading
-  while one plays, like a stream's segments. Each has a tick where it starts
-  and, as thumbnails, the frame nearest its start.
+  while one plays, like a stream's segments. Each has a tick where it starts.
+  As thumbnails, the pictures are the slot's frames, each running to the
+  next, so frames and clips needn't line up: a frame every 2 minutes under a
+  clip a minute, or several frames under one long clip. While video shows,
+  the clip at the playhead is boxed, at its own times, and the rest of the
+  timeline is shaded.
 - **Zoomed out**, video is played whole or not at all: never with clips left
   out, which would break its flow. A slot holding more video than plays in
   ten seconds at 16×, or more clips than its timeline can show, plays its
   frames as a slot of many frames does, with the video as a bar under them.
-  A "Zoom in for the video" bubble over the picture zooms the dashboard to
-  the slot, as Zoom does.
+  - **More clips than the timeline can show:** a "Zoom in for the video"
+    bubble over the picture zooms the dashboard to the slot, as Zoom does.
+  - **Every clip fits, but the video is too long:** the bubble says
+    "▶ Play video from" the playhead's time. Pressed, the video plays from
+    there (or from the next clip after it) at real time, on through the
+    slot's clips and round again at its end. The clip playing is lit on the
+    timeline and the rest dimmed. ▶ plays and pauses the video, a pause
+    stays on the video's frame, and clicking or dragging the timeline moves
+    the video's playhead. "Show stills", in the bubble's place, goes back to
+    the frames; ‹‹ ›› and closing the player do too.
 
 The player asks for one slot's frames when it needs them, by running the
 panel's own query again for just that slot, no finer than it can draw.
@@ -200,7 +214,9 @@ docker compose -f demo/docker-compose.yml up
 The first run builds the plugin, so it takes a few minutes. The dashboard has
 a timeline, two multiview grids and a time series panel to show the shared
 crosshair, all on the built-in demo data. It runs on port 3300 by default; to
-use another, prefix the command with `DEMO_PORT=3301`.
+use another, prefix the command with `DEMO_PORT=3301`. The Video dashboard's
+camera (below) uses port 3310: for another, prefix `DEMO_CAMERA_PORT=3311`
+too (its data source follows).
 
 Three more dashboards there read real, public feeds (they need internet access):
 
@@ -224,6 +240,14 @@ sizes it publishes, with nothing in between to resize or cache them. So
 Volcanoes opens on 3 hours: a day of it is about 180 MB, because AshCam
 publishes only full-size images. For your own frames, see
 [Small and large images](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/FOLDERS.md#small-and-large-images).
+
+One more needs no internet: **Video** (`/d/vt-video`) reads a camera the
+stack makes up. ffmpeg writes a minute of video every minute (25 frames a
+second) and a still every 2 minutes, with the UTC time to the millisecond
+burnt into every frame, so you can check that the picture matches the
+player's time. It keeps the last 150 minutes, about 50 MB, and serves them
+on port 3310. Its data source gives the clips' frame rate (25), so they play
+over the stills.
 
 ## Filter by site, host and tag
 
@@ -257,16 +281,16 @@ TestData, or the Visual Timeline data source's Demo data. The image is a URL tha
 viewer's browser can load (public, or signed by whatever answered the query)
 or Base64 image data. The panel never signs or proxies images itself.
 
-| Field         | Usual names                                                        |                                                                                                                              |
-| ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Time          | the first time field, or `time`, `timestamp`                       | required                                                                                                                     |
-| Image         | `image`, `url`                                                     | required                                                                                                                     |
-| Host          | `host`, `source`, `camera`; or a `host` label; or the query's name | required                                                                                                                     |
-| Site          | `site`, or a `site` label                                          | optional                                                                                                                     |
-| Preview image | `image_hi`, `preview`                                              | optional, for the click-in preview                                                                                           |
-| Cadence       | `cadence` (milliseconds)                                           | optional; otherwise the typical gap between frames. A value that changes over time draws each pace on its own grid (an era). |
-| Host details  | `timezone`, `location`, `tags`; or labels on the image field       | optional, shown in the host's header                                                                                         |
-| Video         | `video`, with `video_hi`, `video_end` or `video_duration` (ms)     | optional: a clip from the row's time, played in the preview (below)                                                          |
+| Field         | Usual names                                                                 |                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Time          | the first time field, or `time`, `timestamp`                                | required                                                                                                                     |
+| Image         | `image`, `url`                                                              | required                                                                                                                     |
+| Host          | `host`, `source`, `camera`; or a `host` label; or the query's name          | required                                                                                                                     |
+| Site          | `site`, or a `site` label                                                   | optional                                                                                                                     |
+| Preview image | `image_hi`, `preview`                                                       | optional, for the click-in preview                                                                                           |
+| Cadence       | `cadence` (milliseconds)                                                    | optional; otherwise the typical gap between frames. A value that changes over time draws each pace on its own grid (an era). |
+| Host details  | `timezone`, `location`, `tags`; or labels on the image field                | optional, shown in the host's header                                                                                         |
+| Video         | `video`, with `video_hi`, `video_end` or `video_duration` (ms), `video_fps` | optional: a clip from the row's time, played in the preview (below)                                                          |
 
 A **wide table** works too, as a SQL pivot returns it: one time column and an
 image column per host, each column named for its host (or carrying a `host`
@@ -311,6 +335,16 @@ way to set one up.
 - **The strip doesn't change**: frames still fill it. **Mark video on the
   strip** (a panel option, off by default) draws a thin line along its foot
   where the host has video.
+- **Video is used only where it adds frames: give it a frame rate.** A
+  browser doesn't say a video's frame rate, so the data has to: a
+  `video_fps` field (frames a second), or the HTTP folder's **Video frame
+  rate**. Over the frames, a clip plays only where it has at least two of
+  its frames per frame (its length times its rate). One with about a frame
+  per frame (a timelapse taken as often as the stills) adds nothing, and
+  the player and the flipbook show the frames, as if there were no video.
+  **Without a frame rate, video plays only where there are no frames.**
+  Until a clip's length is known (read from the first clip's metadata),
+  the frames show. A host with clips and no frames plays its clips.
 - **The preview player plays the clip over the frames** (above). The hover
   flipbook plays a clip in the magnifier, muted, only when it comes in two
   sizes (`video` and `video_hi`): the smaller one. A clip of one size isn't

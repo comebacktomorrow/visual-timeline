@@ -57,6 +57,8 @@ export class VisualTimelineDataSource extends DataSourceApi<VisualTimelineQuery,
   /** the HTTP folder connection, or null; folderError when its settings can't work */
   readonly folder: FolderSource | null = null;
   readonly folderError: string | null = null;
+  /* the folder's clips' frame rate (Video frame rate), if set */
+  private readonly videoFps: number | undefined;
 
   constructor(
     instanceSettings: DataSourceInstanceSettings<VisualTimelineOptions>,
@@ -67,6 +69,8 @@ export class VisualTimelineDataSource extends DataSourceApi<VisualTimelineQuery,
     const o = instanceSettings.jsonData || {};
     const connection = o.connection ?? (o.demo === true ? 'demo' : undefined);
     this.demo = connection === 'demo';
+    const fps = Number(o.videoFps);
+    this.videoFps = Number.isFinite(fps) && fps > 0 ? fps : undefined;
     if (connection === 'folder') {
       try { this.folder = new FolderSource(o, fetchText); } catch (e) { this.folderError = (e as Error).message; }
     }
@@ -182,7 +186,7 @@ export class VisualTimelineDataSource extends DataSourceApi<VisualTimelineQuery,
       const frame = t.lastFrameFormat === 'host' ? lastFramesByHost(sources, last, t.refId) : sourcesToFrame(sources, t.refId, last);
       return [withNotices(frame, notice)];
     }
-    return [withNotices(sourcesToFrame(sources, t.refId), notice), recordsToFrame(folderRows(mine, window, request.maxDataPoints), t.refId)];
+    return [withNotices(sourcesToFrame(sources, t.refId), notice), recordsToFrame(folderRows(mine, window, request.maxDataPoints, this.videoFps), t.refId)];
   }
 
   /* Demo frames for these sources as rows. Each source's rows come at the
@@ -292,7 +296,7 @@ const declOf = (r: HostRecords): SourceDecl => ({ id: r.id, site: r.site, cadenc
  * shows "4 frames" on a slot, and fetches a slot's frames again, at full
  * resolution, when the preview player or the hover flipbook plays them
  * (M10). Plus the frame in force at the window's start. */
-function folderRows(records: HostRecords[], window: { from: number; to: number }, maxDataPoints: number | undefined) {
+function folderRows(records: HostRecords[], window: { from: number; to: number }, maxDataPoints: number | undefined, videoFps?: number) {
   const span = Math.max(1, window.to - window.from);
   const rows: RecordRow[] = [];
   for (const r of records) {
@@ -310,7 +314,7 @@ function folderRows(records: HostRecords[], window: { from: number; to: number }
     // included: a row each, with no image
     for (const c of r.clips ?? []) {
       if (c.to <= window.from || c.from > window.to) {continue;}
-      rows.push({ ts: c.from, host: r.id, site: r.site, url: null, video: c.url, videoEnd: c.to, ...(c.hi ? { videoHi: c.hi } : {}) });
+      rows.push({ ts: c.from, host: r.id, site: r.site, url: null, video: c.url, videoEnd: c.to, ...(c.hi ? { videoHi: c.hi } : {}), ...(videoFps ? { videoFps } : {}) });
     }
   }
   return rows;

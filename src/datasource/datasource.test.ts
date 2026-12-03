@@ -257,6 +257,24 @@ describe('HTTP folder', () => {
     expect([...new Set(fetchText.mock.calls.map((c) => c[0]))].sort()).toEqual(['/', '/cam-a/2026-01-01/', '/cam-b/2026-01-01/']);
   });
 
+  test('its clips carry the Video frame rate, when set, as a video_fps field', async () => {
+    const clipTree: Record<string, string[]> = { ...tree, '/cam-a/2026-01-01/': [...files('cam-a'), '1000.webm', '1001.webm'] };
+    const fetchClips = async (path: string) => (clipTree[path] ? { status: 200, text: html(clipTree[path]) } : { status: 404, text: '' });
+    const rowsOf = async (extra: Record<string, unknown>) => {
+      const ds = new VisualTimelineDataSource(folderSettings({ videoTemplate: '{host}/{YYYY}-{MM}-{DD}/{HH}{mm}.webm', ...extra }), (v) => v, fetchClips);
+      const res = await ds.query({ targets: [{ refId: 'A' }], range: win, scopedVars: {}, maxDataPoints: 1000 } as any);
+      return res.data[1].fields;
+    };
+    const set = await rowsOf({ videoFps: '25' });
+    const video = set.find((f: any) => f.name === 'video').values;
+    const fps = set.find((f: any) => f.name === 'video_fps').values;
+    expect(fps.filter((_: unknown, i: number) => video[i])).toEqual([25, 25]);
+    // unset (or not a number): no frame rate at all
+    for (const extra of [{}, { videoFps: '' }, { videoFps: 'fast' }]) {
+      expect((await rowsOf(extra)).some((f: any) => f.name === 'video_fps')).toBe(false);
+    }
+  });
+
   test('variables and the host filter use the hosts it finds', async () => {
     const ds = new VisualTimelineDataSource(folderSettings(), (v) => v, fetchText);
     // a variable lists the hosts with frames in the dashboard's range

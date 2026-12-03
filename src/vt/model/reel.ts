@@ -15,7 +15,15 @@ import type { Clip, Frame, TimeWindow } from '../types';
  * the stills under it are left out. Zoomed out, when it's longer than that,
  * the slot is played as a slot of frames is: its stills, sampled to what
  * fits, and where there are none under a clip, the video's own frames at
- * evenly spaced stops. Pure: no DOM, no timers. */
+ * evenly spaced stops. A video session (`session`, the player's "Play video
+ * from here") plays it anyway, as long as every clip still fits the view.
+ * A clip is used only where it adds frames to the stills: where its frames
+ * are denser than the host's stills over the same stretch (addsFrames), by
+ * the frame rate the data gives it; with none, only where there are no
+ * stills.
+ * Elsewhere the slot is as if it had no clip: its stills, and its stretches
+ * without one are gaps again. A clip over no stills always adds frames.
+ * Pure: no DOM, no timers. */
 
 /** A slot of the strip: its span, its tick, and the frame the strip shows. */
 export interface ReelSlot {
@@ -86,6 +94,13 @@ export const PLAY_TARGET_S = 10;
 /** ...sped up at most this much (as fast as browsers play). */
 export const MAX_RATE = 16;
 
+/** A clip is used over the stills only where it has at least this many
+ * frames per still: its length times its frame rate (Clip.fps, which the
+ * data has to say: a browser doesn't). NASA SDO's daily movie has about one
+ * per still (a frame every 10 minutes, as its stills), so it adds nothing;
+ * a camera's real-time clip has hundreds. */
+export const MIN_FRAMES_PER_STILL = 2;
+
 const isGap = (k: IntervalKind) => k === 'dropped' || k === 'nodata' || k === 'paused';
 
 export class Reel {
@@ -102,7 +117,14 @@ export class Reel {
   /** the most items the view can tell apart (the player's ticks): video is
    * played only when every clip in the slot is one of them */
   capacity = Infinity;
+  /** a video session: the viewer chose to watch the slot's video, however
+   * long (the player's "Play video from here"); its clips play over the
+   * stills, at real time, while they all fit the view */
+  session = false;
   private seq = 0;
+  /** clipSpans, worked out once for these frames, clips and ratio (each
+   * is replaced, never changed in place, when it changes) */
+  private spansFor: { frames: Frame[]; clips: Clip[]; ratio: number | null; spans: readonly ClipSpan[] } | null = null;
 
   /** `seed`: a frame to show until the reel loads (the one clicked); it's
    * not kept once the slot's own frames arrive */
@@ -144,9 +166,19 @@ export class Reel {
     return true;
   }
 
-  /** the clips' parts of the slot, in order, not overlapping (where two
-   * overlap, the later one from its start) */
-  clipSpans(): ClipSpan[] {
+  /** the clips' parts of the slot that add frames to its stills
+   * (addsFrames), in order, not overlapping (where two overlap, the later
+   * one from its start) */
+  clipSpans(): readonly ClipSpan[] {
+    const k = this.spansFor;
+    if (k && k.frames === this.frames && k.clips === this.clips && k.ratio === this.ratio) {return k.spans;}
+    const spans = this.addsFrames(this.allSpans());
+    this.spansFor = { frames: this.frames, clips: this.clips, ratio: this.ratio, spans };
+    return spans;
+  }
+
+  /** every clip's part of the slot, whether it adds frames or not */
+  private allSpans(): ClipSpan[] {
     const out: ClipSpan[] = [];
     const { from, to } = this.slot;
     this.clips.forEach((c, i) => {
@@ -155,6 +187,45 @@ export class Reel {
       if (b > a) {out.push({ clip: c, from: a, to: b });}
     });
     return out;
+  }
+
+  /** the clip parts (in order, not overlapping) that add frames to the
+   * host's stills: a part's frames (its length times its frame rate) are at
+   * least MIN_FRAMES_PER_STILL per still over the same stretch, from the
+   * still in force at its start (or the clip's start, if later) to its end.
+   * Over no stills, it does. Over stills, a clip with no frame rate never
+   * does, and one whose length (ratio) is unknown doesn't yet: the stills
+   * show until it's known. One sweep over the parts and the frames
+   * together. */
+  private addsFrames(parts: ClipSpan[]): ClipSpan[] {
+    const fs = this.frames;
+    let j = 0;
+    let inForce: Frame | null = null;
+    return parts.filter((c) => {
+      while (j < fs.length && fs[j].ts <= c.from) {inForce = fs[j++];}
+      let stills = inForce ? 1 : 0;
+      const from = inForce ? Math.max(c.clip.from, inForce.ts) : c.from;
+      for (let i = j; i < fs.length && fs[i].ts < c.to; i++) {
+        const n = fs[i].count;
+        stills += n && n > 1 ? n : 1;
+      }
+      if (!stills) {return true;}
+      const fps = c.clip.fps;
+      if (!fps || !(fps > 0) || this.ratio === null) {return false;}
+      return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
+    });
+  }
+
+  /** the stretches over the slot, but a clip that adds no frames is no
+   * clip: what it covered is no data again */
+  private stretches(): Interval[] {
+    if (!this.intervals.some((iv) => iv.kind === 'clip')) {return this.intervals;}
+    const used = new Set(this.clipSpans().map((c) => c.clip));
+    return this.intervals.map((iv) => {
+      if (iv.kind !== 'clip' || (iv.clip && used.has(iv.clip))) {return iv;}
+      const { clip: _clip, ...rest } = iv;
+      return { ...rest, kind: 'nodata' as const };
+    });
   }
 
   /** how much video the slot holds (s), once a clip's length is known */
@@ -169,25 +240,39 @@ export class Reel {
    * frames are; leaving clips out would break the video's flow). Its length
    * unknown yet, 1. */
   videoRate(): number | null {
-    if (this.clipSpans().length > this.capacity) {return null;}
+    if (!this.fits()) {return null;}
     const v = this.videoSeconds();
+    if (this.session && v !== null && v > PLAY_TARGET_S * MAX_RATE) {return 1;}
     if (v === null || v <= PLAY_TARGET_S) {return 1;}
     return v <= PLAY_TARGET_S * MAX_RATE ? v / PLAY_TARGET_S : null;
   }
 
+  /** every clip in the slot is one the view can show: none is left out */
+  fits(): boolean {
+    return this.clipSpans().length <= this.capacity;
+  }
+
+  /** the slot's video fits the view but is too long to watch in a few
+   * seconds: it plays only in a video session */
+  long(): boolean {
+    return !this.session && this.clipSpans().length > 0 && this.fits() && this.videoRate() === null;
+  }
+
   /** the clips' parts that play over the stills: all, while the slot's
    * video is short enough to watch; none when it's sampled */
-  watched(): ClipSpan[] {
+  watched(): readonly ClipSpan[] {
     return this.videoRate() === null ? [] : this.clipSpans();
   }
 
-  /** the picture for a clip's part (the still nearest its start, within
-   * it, else the one in force there): our thumbnails are the stills */
-  stillFor(c: ClipSpan): Frame | null {
-    const inside = this.frames.find((f) => f.ts >= c.from && f.ts < c.to);
-    if (inside) {return inside;}
-    const j = frameIndexAt(this.frames, c.from);
-    return j >= 0 ? this.frames[j] : null;
+  /** the slot's pictures, at most n, evenly through it: every still taken
+   * within it, those a clip plays over too (the player's thumbnails, with
+   * the clips drawn over them where they fall) */
+  pictures(n: number): Frame[] {
+    const fs = this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to);
+    if (fs.length <= n) {return fs;}
+    const out: Frame[] = [];
+    for (let i = 0; i < n; i++) {out.push(fs[Math.floor((i * fs.length) / n)]);}
+    return out;
   }
 
   /** the watched clip's part of the slot in force at t, if any */
@@ -231,7 +316,7 @@ export class Reel {
   gaps(): Interval[] {
     const spans = this.watched();
     const out: Interval[] = [];
-    for (const iv of this.intervals) {
+    for (const iv of this.stretches()) {
       if (!isGap(iv.kind) || iv.to <= this.slot.from || iv.from >= this.slot.to) {continue;}
       // what the clips leave of it
       let pieces: Array<[number, number]> = [[iv.from, iv.to]];
@@ -253,7 +338,7 @@ export class Reel {
     for (const c of this.watched()) {out.add(c.from);}
     if (this.videoRate() === null) {
       const { from, to } = this.slot;
-      for (const iv of this.intervals) {
+      for (const iv of this.stretches()) {
         if (iv.kind !== 'clip' || iv.to <= from || iv.from >= to) {continue;}
         const a = Math.max(iv.from, from), b = Math.min(iv.to, to);
         const k = Math.max(1, Math.round((n * (b - a)) / (to - from)));
@@ -269,7 +354,7 @@ export class Reel {
     const frame = j >= 0 ? this.frames[j] : null;
     const span = this.clipAt(t);
     if (span) {return { frame, interval: null, kind: 'clip', gap: false, span };}
-    const interval = this.intervals.find((x) => x.from <= t && t < x.to) || null;
+    const interval = this.stretches().find((x) => x.from <= t && t < x.to) || null;
     // sampled, where only a clip covers it: the video's frame there
     if (interval?.kind === 'clip') {
       const c = this.clipSpans().find((x) => x.from <= t && t < x.to);

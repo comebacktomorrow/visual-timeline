@@ -1,0 +1,60 @@
+{
+  "uid": "vt-video",
+  "title": "Video — a generated camera",
+  "schemaVersion": 39,
+  "editable": true,
+  "graphTooltip": 1,
+  "timezone": "utc",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "tags": ["visual-timeline"],
+  "description": "Video that adds frames to its stills: a camera the demo stack generates, with the time burnt into every frame.",
+  "panels": [
+    {
+      "id": 1,
+      "type": "savvycocoa1919-visualtimeline-panel",
+      "title": "Generated camera",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "savvycocoa1919-visualtimeline-datasource",
+        "uid": "vt-camera"
+      },
+      "description": "A still every 2 minutes, and a minute of video a minute. Click a slot for the player.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "savvycocoa1919-visualtimeline-datasource",
+            "uid": "vt-camera"
+          }
+        }
+      ],
+      "options": {
+        "mode": "timeline"
+      }
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "A camera this demo stack makes up (the `camera` service in `demo/docker-compose.yml`): a still every 2 minutes, and a clip of every minute at 25 frames a second. The clips add frames between the stills, so the preview player plays them over the stills; a source whose video has no more frames than its stills doesn't get it.\n\n**To check the video lines up:** click a slot to open the player, then play, scrub or pause. Every frame has its UTC time burnt in, to the millisecond (a frame is 40 ms), and the dashboard is on UTC, so the picture's time should match the time under the player to within a frame. The yellow block crosses the picture once a second, and the blue bar fills over each minute. The stills say *still* and the clips *video*.\n\nIt keeps the last 150 minutes (about 50 MB) and writes a clip as each minute ends."
+      }
+    }
+  ]
+}

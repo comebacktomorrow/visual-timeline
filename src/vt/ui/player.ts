@@ -21,10 +21,11 @@ import type { Frame, TimeWindow } from '../types';
  * and the crosshair with it; Zoom sets the dashboard's range to the slot.
  * Only the frame under the playhead loads, and the slot's frames while it
  * plays.
- * A video clip over the slot (M10c) plays over its stills: its part of the
- * slot is a plain bar on the scrubber, hovering it (stopped) or dragging it
- * seeks the video, and Play plays it (round again at the slot's end), muted
- * unless unmuted. HD plays
+ * A video clip over the slot (M10c) plays over its stills, where it adds
+ * frames to them (Reel.addsFrames; else the slot is as if it had none): its
+ * part of the slot is a plain bar on the scrubber, hovering it (stopped) or
+ * dragging it seeks the video, and Play plays it (round again at the slot's
+ * end), muted unless unmuted. HD plays
  * the clip's larger version when it has one. A slot holding more video than
  * plays in a few seconds (zoomed out) is played as a slot of frames is: its
  * stills, sampled, and the video's own frames where it has none; Zoom shows
@@ -113,7 +114,8 @@ export function mountPlayer(
     '</div>' +
     // what the stage says (loading video…, offline, a pause) is read out
     '<div class="stage"><div class="state" aria-live="polite"></div>' +
-    (ctx.onZoom ? '<button type="button" class="zoom-video" data-a="zoom-video">▶ Zoom in for the video</button>' : '<span class="zoom-video">▶ Video at a closer zoom</span>') +
+    // the bubble over the picture, about the slot's video (labels())
+    '<button type="button" class="zoom-video"></button>' +
     '</div>' +
     '<div class="scrub" role="slider" tabindex="0" aria-label="The frames in this slot">' +
     '<div class="lanes"></div><div class="thumbs"></div><div class="ticks"></div><div class="head"></div></div>' +
@@ -148,8 +150,16 @@ export function mountPlayer(
   const timeEl = el.querySelector<HTMLElement>('.time')!;
   const b = (a: string) => el.querySelector<HTMLButtonElement>(`button[data-a="${a}"]`)!;
 
+  /* the strip's slot at t. The strip's last slot holds a frame taken on the
+   * window's very end (its end inclusive); the player's slots end before
+   * their end, so that one reaches a millisecond further, to hold it. */
+  function slotAt(at: number): PlayerSlot | null {
+    const sl = ctx.slotAt(at);
+    return sl && sl.frameTs !== undefined && sl.frameTs >= sl.to ? { ...sl, to: sl.frameTs + 1 } : sl;
+  }
+
   /* the slot the player is in, as a reel; the playhead */
-  const firstSlot: PlayerSlot = ctx.slotAt(startTs) ?? { from: startTs - ctx.step / 2, to: startTs + ctx.step / 2, ts: startTs };
+  const firstSlot: PlayerSlot = slotAt(startTs) ?? { from: startTs - ctx.step / 2, to: startTs + ctx.step / 2, ts: startTs };
   let reel = new Reel(ctx, firstSlot, start ?? undefined);
   let t = startTs;
   let playing = false;
@@ -157,12 +167,13 @@ export function mountPlayer(
   /* the video is playing, and moves the playhead (not the other way round) */
   let driving = false;
   let raf = 0;
-  /* a play waiting for the video's metadata: one at a time, so toggling
-   * Play before it arrives doesn't stack starts (and rAF loops) */
-  let pendingGo: { v: HTMLVideoElement; h: () => void; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  /* a play waiting for the video (its metadata, or a clip loading out of
+   * sight): one at a time, so toggling Play before it's ready doesn't stack
+   * starts (and rAF loops) */
+  let pendingGo: { cancel: () => void; timer: ReturnType<typeof setTimeout> | null } | null = null;
   function cancelGo(): void {
     if (!pendingGo) {return;}
-    pendingGo.v.removeEventListener('loadedmetadata', pendingGo.h);
+    pendingGo.cancel();
     if (pendingGo.timer) {clearTimeout(pendingGo.timer);}
     pendingGo = null;
   }
@@ -200,7 +211,7 @@ export function mountPlayer(
     // video into a few seconds until the viewer picks another
     if (videoMode()) {
       b('fps').textContent = fmtRate(rateNow());
-      b('fps').title = 'Video speed' + (speed === null && ctx.autoSpeed ? ' (fits this slot\'s video into about ten seconds)' : '') + ': click for faster, round from ¼×';
+      b('fps').title = 'Video speed' + (speed === null && ctx.autoSpeed && !reel.session ? ' (fits this slot\'s video into about ten seconds)' : '') + ': click for faster, round from ¼×';
     } else {
       b('fps').textContent = prefs.fps + ' fps';
       b('fps').title = 'Speed';
@@ -212,7 +223,7 @@ export function mountPlayer(
     const n = reel.stops(most()).length;
     const can = reel.playable(most());
     b('play').disabled = !can;
-    b('play').title = !can ? 'One frame in this slot: nothing to play' : playing ? 'Pause (Space)' : 'Play this slot (Space)';
+    b('play').title = !can ? 'One frame in this slot: nothing to play' : playing ? 'Pause (Space)' : reel.session ? 'Play the video (Space)' : 'Play this slot (Space)';
     b('play').setAttribute('aria-label', b('play').title);
     b('prev').disabled = b('next').disabled = n < 2;
     el.classList.toggle('thumbs', prefs.style === 'thumbs');
@@ -221,8 +232,13 @@ export function mountPlayer(
     const clips = reel.clipSpans();
     // ticks or pictures: nothing to choose between without stills
     el.classList.toggle('no-stills', !reel.frames.length);
-    // video it can't show at this scale (too long, or too many clips): say so
-    el.classList.toggle('video-far', clips.length > 0 && reel.videoRate() === null);
+    // video it can't show at this scale: too many clips to show them all
+    // (Zoom in for it), or too long to watch in a few seconds (play it from
+    // the playhead, a video session); in one, back to the stills
+    const far = clips.length > 0 && reel.videoRate() === null;
+    el.classList.toggle('video-far', far || reel.session);
+    el.classList.toggle('session', reel.session);
+    bubble();
     el.classList.toggle('has-clip', clips.length > 0);
     el.classList.toggle('has-hi', clips.some((c) => !!c.clip.hi));
     b('mute').innerHTML = prefs.muted ? ICON_MUTED : ICON_SOUND;
@@ -230,6 +246,48 @@ export function mountPlayer(
     b('mute').setAttribute('aria-label', b('mute').title);
     b('hd').setAttribute('aria-pressed', String(prefs.hd));
     b('hd').title = prefs.hd ? 'Playing the larger video: switch to the smaller' : 'Playing the smaller video: switch to the larger';
+  }
+
+  /* the bubble: what the slot's video offers at this scale */
+  function bubble(): void {
+    const z = el.querySelector<HTMLButtonElement>('.zoom-video')!;
+    const set = (a: string, text: string, title: string, disabled = false) => {
+      if (z.dataset.a !== a) {z.dataset.a = a;}
+      if (z.textContent !== text) {z.textContent = text;}
+      if (z.title !== title) { z.title = title; z.setAttribute('aria-label', title); }
+      z.disabled = disabled;
+    };
+    if (reel.session) {set('stills', 'Show stills', 'Stop the video and step the slot\'s stills again');}
+    else if (reel.long()) {
+      const at = ctx.tt.time(t) + ctx.tt.sfx(t);
+      set('session', '▶ Play video from ' + at, 'Play the slot\'s video from the playhead, on through its clips, at real time');
+    }
+    else if (ctx.onZoom) {set('zoom-video', '▶ Zoom in for the video', 'More clips in this slot than the timeline shows: zoom the dashboard to the slot to watch them');}
+    else {set('zoom-video', '▶ Video at a closer zoom', 'More clips in this slot than the timeline shows', true);}
+  }
+
+  /* a video session: the slot's video, however long, plays from the
+   * playhead (or the next clip after it) on through its clips; ▶ and the
+   * timeline drive the video until Show stills, ‹‹ ›› or closing */
+  function startSession(): void {
+    stop();
+    reel.session = true;
+    scrubber.draw();
+    labels();
+    if (!reel.clipAt(t)) {
+      const ws = reel.watched();
+      const next = ws.find((c) => c.from > t) ?? ws[0];
+      if (next) {t = next.from;}
+    }
+    seek(t);
+    play();
+  }
+  function endSession(): void {
+    stop();
+    reel.session = false;
+    scrubber.draw();
+    labels();
+    seek(t);
   }
 
   /* what the playhead shows: the frame in force at t, and the stretch it's in */
@@ -286,8 +344,9 @@ export function mountPlayer(
     // the scrubber's value: the playhead within the slot, read out as the
     // time shown
     scrubber.value(t, timeEl.textContent);
+    bubble();
     // more frames than shown, or more video than plays here: Zoom shows them
-    const sampled = reel.clips.length > 0 && reel.videoRate() === null;
+    const sampled = reel.clipSpans().length > 0 && reel.videoRate() === null;
     const zoom = el.querySelector<HTMLButtonElement>('button[data-a="zoom"]');
     if (zoom) {
       zoom.classList.toggle('hint', total > shown || sampled);
@@ -365,7 +424,9 @@ export function mountPlayer(
       const video = media.video;
       const d = video.duration;
       if (d > 0) {
-        t = Math.max(span.from, clipTime(span.clip, video.currentTime, d));
+        // within its part: at its very end is the next clip's start, and
+        // the next stop on from there would skip that clip
+        t = Math.min(span.to - 1, Math.max(span.from, clipTime(span.clip, video.currentTime, d)));
         scrubber.head(t);
         caption(null);
       }
@@ -389,13 +450,9 @@ export function mountPlayer(
     };
     cancelGo();
     if (media.ready()) { go(); return; }
-    const v = media.video;
-    const h = () => {
-      v.removeEventListener('loadedmetadata', h);
-      if (pendingGo) {pendingGo.timer = setTimeout(go, 0);}
-    };
-    pendingGo = { v, h, timer: null };
-    v.addEventListener('loadedmetadata', h);
+    const wait: { cancel: () => void; timer: ReturnType<typeof setTimeout> | null } = { cancel: () => {}, timer: null };
+    pendingGo = wait;
+    wait.cancel = media.onReady(() => { if (pendingGo === wait) {wait.timer = setTimeout(go, 0);} });
   }
   function play(): void {
     if (playing || !reel.playable(most())) {return;}
@@ -407,7 +464,7 @@ export function mountPlayer(
   /* the neighbouring slot: the frame the strip shows for it, and the
    * dashboard's crosshair moves to it */
   function toSlot(dir: 1 | -1): void {
-    const next = ctx.slotAt(dir > 0 ? slot().to : slot().from - 1);
+    const next = slotAt(dir > 0 ? slot().to : slot().from - 1);
     if (!next || next.from === slot().from) {return;}
     reel = new Reel(ctx, next);
     // a speed fitted to the slot is fitted to the next one; one the viewer
@@ -466,6 +523,8 @@ export function mountPlayer(
       }
       // the bubble over video this scale can't show does what Zoom does
       case 'zoom': case 'zoom-video': stop(); ctx.onZoom?.(slot().from, slot().to); close(); break;
+      case 'session': startSession(); break;
+      case 'stills': endSession(); break;
     }
   };
   el.addEventListener('click', (e) => {

@@ -333,6 +333,21 @@ describe('the preview player', () => {
     expect(el.classList.contains('thumbs')).toBe(true);
   });
 
+  test('the window\'s last slot holds a frame taken on the window\'s very end, as the strip does', async () => {
+    // the strip's last slot, 10:35 to 10:37, shows the frame at 10:37
+    const last = { from: at(35), to: at(37), ts: at(36), frameTs: at(37) };
+    teardown = mountPlayer(el, fr(37), ctx({ slotAt: (t) => (t >= at(35) ? last : fiveMinuteSlots(t)) }), () => {});
+    await flush();
+    expect(hhmm()).toBe('10:37');
+    expect(el.querySelector('.stage img')!.getAttribute('src')).toBe('f37.jpg');
+    press('next-slot');
+    await flush();
+    expect(times).toEqual([]);
+    press('prev-slot');
+    await flush();
+    expect(hhmm()).toBe('10:30');
+  });
+
   describe('keys and accessibility (M6)', () => {
     const key = (target: EventTarget, k: string, extra: KeyboardEventInit = {}) =>
       target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
@@ -425,7 +440,8 @@ describe('the preview player', () => {
   describe('a video clip in the slot (M10c)', () => {
     // 10:31 to 10:34 recorded as a clip, with a larger version
     const clip = { from: at(31), to: at(34), url: 'c.webm', hi: 'c-hi.webm' };
-    const clipCtx = (clips: Clip[] = [clip]) => ctx({ clips: async (from, to) => clips.filter((c) => c.to > from && c.from < to) });
+    // at 25 fps, as the data says (a video_fps field): far more frames than the stills
+    const clipCtx = (clips: Clip[] = [clip]) => ctx({ clips: async (from, to) => clips.filter((c) => c.to > from && c.from < to).map((c) => ({ fps: 25, ...c })) });
     let played: number;
     beforeEach(() => {
       played = 0;
@@ -593,7 +609,7 @@ describe('the preview player', () => {
       expect(fps.textContent).toBe('8×');
     });
 
-    test('several clips in a slot play one after another, the next loading meanwhile; each a tick and a picture', async () => {
+    test('several clips in a slot play one after another, the next loading meanwhile; each a tick and a region over the pictures', async () => {
       noteClipLength('s1.webm', 2);
       noteClipLength('s2.webm', 2);
       const two = [{ from: at(30), to: at(32), url: 's1.webm' }, { from: at(32), to: at(35), url: 's2.webm' }];
@@ -601,7 +617,8 @@ describe('the preview player', () => {
       await flush();
       expect(el.querySelectorAll('.tick.clip-start')).toHaveLength(2);
       press('style-thumbs');
-      expect([...el.querySelectorAll('.thumb.clip img')].map((i) => i.getAttribute('src'))).toEqual(['f30.jpg', 'f32.jpg']);
+      expect(el.querySelectorAll('.clip-region')).toHaveLength(2);
+      expect([...el.querySelectorAll('.thumb img')].map((i) => i.getAttribute('src'))).toEqual(['f30.jpg', 'f31.jpg', 'f32.jpg', 'f33.jpg', 'f34.jpg']);
       const [shown, spare] = [...el.querySelectorAll('.stage video')] as HTMLVideoElement[];
       metadata(shown, 2);
       press('play');
@@ -639,14 +656,267 @@ describe('the preview player', () => {
       expect(src()).toBe('d1.webm');
     });
 
-    test('video it can\'t show at this scale: a bubble over the picture, which zooms to the slot', async () => {
+    /* A jump to another clip (a scrub, a click, a new slot) loads it out of
+     * sight, as a frame is: the stage keeps its picture until the new clip
+     * has its own at the playhead, then they swap. */
+    describe('switching clips', () => {
+      const two = [{ from: at(30), to: at(32), url: 'j1.webm' }, { from: at(32), to: at(35), url: 'j2.webm' }];
+      const stage = () => el.querySelector('.stage video:not(.spare)') as HTMLVideoElement;
+      const spare = () => el.querySelector('.stage video.spare') as HTMLVideoElement;
+      /* the video has its first picture, as a browser says once it's decoded */
+      const pictured = (v: HTMLVideoElement) => {
+        Object.defineProperty(v, 'readyState', { configurable: true, value: 4 });
+        v.dispatchEvent(new Event('loadeddata'));
+      };
+      const scrubTo = (frac: number) => {
+        const scrub = el.querySelector('.scrub') as HTMLElement;
+        scrub.getBoundingClientRect = () => ({ left: 0, width: 500, top: 0, height: 20, right: 500, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
+        scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500 * frac, bubbles: true }));
+        scrub.dispatchEvent(new MouseEvent('pointerup', { clientX: 500 * frac, bubbles: true }));
+      };
+      beforeEach(() => { noteClipLength('j1.webm', 2); noteClipLength('j2.webm', 3); });
+
+      test('the stage keeps its picture while the clip jumped to loads out of sight; then they swap', async () => {
+        teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+        await flush();
+        const first = stage();
+        expect(first.getAttribute('src')).toBe('j1.webm');
+        metadata(first, 2);
+        pictured(first);
+        scrubTo(0.6);   // 10:33, in the second clip
+        // still the first clip on the stage, its picture up (not the still)
+        expect(stage()).toBe(first);
+        expect(el.classList.contains('no-picture')).toBe(false);
+        expect(spare().getAttribute('src')).toBe('j2.webm');
+        const second = spare();
+        metadata(second, 3);
+        expect(second.currentTime).toBeCloseTo(1);   // 10:33 is a second into its clip
+        expect(stage()).toBe(first);
+        pictured(second);
+        second.dispatchEvent(new Event('seeked'));
+        expect(stage()).toBe(second);
+        expect(stage().getAttribute('src')).toBe('j2.webm');
+      });
+
+      test('back to the clip just left: it\'s still loaded, and swaps back once seeked', async () => {
+        teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+        await flush();
+        const first = stage();
+        metadata(first, 2);
+        pictured(first);
+        scrubTo(0.6);
+        const second = spare();
+        metadata(second, 3);
+        pictured(second);
+        second.dispatchEvent(new Event('seeked'));
+        expect(stage()).toBe(second);
+        // the first clip stays in the spare, loaded
+        expect(spare()).toBe(first);
+        expect(first.getAttribute('src')).toBe('j1.webm');
+        scrubTo(0.1);   // 10:30:30, in the first clip
+        expect(stage()).toBe(second);
+        expect(first.currentTime).toBeCloseTo(0.5);
+        first.dispatchEvent(new Event('seeked'));
+        expect(stage()).toBe(first);
+        expect(second.getAttribute('src')).toBe('j2.webm');
+        expect(el.classList.contains('no-picture')).toBe(false);
+      });
+
+      test('Play while the clip jumped to is loading starts it once it has taken the stage', async () => {
+        teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+        await flush();
+        const first = stage();
+        metadata(first, 2);
+        pictured(first);
+        scrubTo(0.6);
+        press('play');
+        await flush();
+        expect(played).toBe(0);
+        const second = spare();
+        metadata(second, 3);
+        pictured(second);
+        second.dispatchEvent(new Event('seeked'));
+        await flush();
+        expect(played).toBe(1);
+        expect(stage()).toBe(second);
+      });
+    });
+
+    test('a clip played to its end: on to the clip right after it, not past it', async () => {
+      const two = [{ from: at(30), to: at(32), url: 'e1.webm' }, { from: at(32), to: at(35), url: 'e2.webm' }];
+      noteClipLength('e1.webm', 2);
+      noteClipLength('e2.webm', 3);
+      let frame: FrameRequestCallback | null = null;
+      jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { frame = cb; return 1; });
+      teardown = mountPlayer(el, fr(30), clipCtx(two), () => {});
+      await flush();
+      const v = el.querySelector('.stage video:not(.spare)') as HTMLVideoElement;
+      metadata(v, 2);
+      press('play');
+      await flush();
+      // the video at its very end: its part's end, the next clip's start
+      Object.defineProperty(v, 'currentTime', { configurable: true, value: 2 });
+      Object.defineProperty(v, 'ended', { configurable: true, value: true });
+      frame!(0);
+      expect(hhmm()).toBe('10:32');
+      expect((el.querySelector('.stage video:not(.spare)') as HTMLVideoElement).getAttribute('src')).toBe('e2.webm');
+    });
+
+    test('more clips than the timeline shows: a bubble over the picture, which zooms to the slot', async () => {
       const zoomed: Array<[number, number]> = [];
-      const long = [{ from: at(31), to: at(34), url: 'long.webm' }];
-      teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: (a, z) => zoomed.push([a, z]) }, () => {});
+      // a clip a minute, five in the slot; the timeline tells four apart
+      const five = [30, 31, 32, 33, 34].map((m) => ({ from: at(m), to: at(m + 1), url: `m${m}.webm` }));
+      for (const c of five) {noteClipLength(c.url, 60);}
+      teardown = mountPlayer(el, fr(30), { ...clipCtx(five), frameWidth: 500, onZoom: (a, z) => zoomed.push([a, z]) }, () => {});
       await flush();
       expect(el.classList.contains('video-far')).toBe(true);
-      (el.querySelector('.zoom-video') as HTMLButtonElement).click();
+      const bubble = el.querySelector('.zoom-video') as HTMLButtonElement;
+      expect(bubble.textContent).toBe('▶ Zoom in for the video');
+      bubble.click();
       expect(zoomed).toEqual([[at(30), at(35)]]);
+    });
+
+    /* Every clip fits the timeline, but the video is longer than plays in a
+     * few seconds: the bubble plays it from the playhead, a video session */
+    describe('Play video from here (a video session)', () => {
+      const long = [{ from: at(31), to: at(34), url: 'long.webm' }];
+      const bubble = () => el.querySelector('.zoom-video') as HTMLButtonElement;
+      const shown = () => el.querySelector('.stage video:not(.spare)') as HTMLVideoElement;
+      const lit = () => [...el.querySelectorAll('.lane.clip.lit')].length;
+
+      test('the bubble offers the video from the playhead, not Zoom', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        expect(el.classList.contains('video-far')).toBe(true);
+        expect(bubble().dataset.a).toBe('session');
+        expect(bubble().textContent).toBe('▶ Play video from 10:30:00');
+        press('next');
+        expect(bubble().textContent).toBe('▶ Play video from 10:31:00');
+      });
+
+      test('it plays on from the playhead (the next clip, from a still), at real time; the clip lit', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        expect(el.classList.contains('video')).toBe(false);
+        bubble().click();
+        expect(el.classList.contains('session')).toBe(true);
+        expect(hhmm()).toBe('10:31');
+        expect(el.classList.contains('video')).toBe(true);
+        metadata(shown(), 180);
+        await flush();
+        expect(played).toBe(1);
+        expect(shown().playbackRate).toBe(1);
+        expect(el.querySelector('button[data-a="play"]')!.textContent).toBe('❚❚');
+        expect(lit()).toBe(1);
+        expect(el.querySelector('.scrub')!.classList.contains('lit-clip')).toBe(true);
+        expect(bubble().textContent).toBe('Show stills');
+      });
+
+      test('paused, it stays on the video, the clip lit; ▶ plays the video again', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        bubble().click();
+        metadata(shown(), 180);
+        await flush();
+        press('play');
+        expect(el.querySelector('button[data-a="play"]')!.textContent).toBe('▶');
+        expect(el.classList.contains('video')).toBe(true);
+        expect(lit()).toBe(1);
+        press('play');
+        await flush();
+        expect(played).toBe(2);
+      });
+
+      test('the timeline moves the video\'s playhead, in the session', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        bubble().click();
+        const scrub = el.querySelector('.scrub') as HTMLElement;
+        scrub.getBoundingClientRect = () => ({ left: 0, width: 500, top: 0, height: 20, right: 500, bottom: 20, x: 0, y: 0, toJSON: () => ({}) });
+        scrub.dispatchEvent(new MouseEvent('pointerdown', { clientX: 250, bubbles: true }));   // 10:32:30
+        expect(el.querySelector('.time')!.textContent).toBe('10:32:30');
+        expect(el.classList.contains('session')).toBe(true);
+        expect(el.classList.contains('video')).toBe(true);
+      });
+
+      test('Show stills ends it: the stills again, ▶ steps them, and the bubble offers the video again', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        bubble().click();
+        bubble().click();   // Show stills
+        expect(el.classList.contains('session')).toBe(false);
+        expect(el.classList.contains('video')).toBe(false);
+        expect(lit()).toBe(0);
+        expect(bubble().textContent).toBe('▶ Play video from 10:31:00');
+        expect(el.querySelector('.stage img')!.getAttribute('src')).toBe('f31.jpg');
+      });
+
+      test('ended, nothing of it stays on the timeline: no clip lit, no shading', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        press('style-thumbs');
+        bubble().click();
+        const shaded = () => [...el.querySelectorAll('.shade')].map((e) => (e as HTMLElement).style.width);
+        expect(shaded()).toEqual(['20%', '20%']);
+        expect(el.querySelectorAll('.clip-region.lit')).toHaveLength(1);
+        bubble().click();   // Show stills
+        expect(shaded()).toEqual(['0%', '0%']);
+        expect(el.querySelectorAll('.lit')).toHaveLength(0);
+        expect(el.querySelector('.scrub')!.classList.contains('lit-clip')).toBe(false);
+      });
+
+      test('‹‹ ›› end it', async () => {
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(long), onZoom: () => {} }, () => {});
+        await flush();
+        bubble().click();
+        press('next-slot');
+        await flush();
+        press('prev-slot');
+        await flush();
+        expect(el.classList.contains('session')).toBe(false);
+        expect(bubble().dataset.a).toBe('session');
+      });
+    });
+
+    /* stills and clips needn't line up: the pictures are the stills, each
+     * running to the next, and each clip a region over them at its own times */
+    describe('as pictures, stills and clips that don\'t line up', () => {
+      const pct = (e: Element) => [parseFloat((e as HTMLElement).style.left), parseFloat((e as HTMLElement).style.width)].map((x) => Math.round(x));
+      const pictures = () => [...el.querySelectorAll('.thumb')].map((c) => [c.querySelector('img')!.getAttribute('src'), ...pct(c)]);
+      const regions = () => [...el.querySelectorAll('.clip-region')].map(pct);
+
+      test('a still every two minutes, a clip a minute: two clips over each picture', async () => {
+        const every2 = all.filter((f) => (f.ts - T0) / MIN % 2 === 0);
+        const minutes = [30, 31, 32, 33, 34].map((m) => ({ from: at(m), to: at(m + 1), url: `p${m}.webm` }));
+        for (const c of minutes) {noteClipLength(c.url, 1);}
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(minutes), fetch: async (from, to) => every2.filter((f) => f.ts >= from && f.ts <= to) }, () => {});
+        await flush();
+        press('style-thumbs');
+        expect(pictures()).toEqual([['f30.jpg', 0, 40], ['f32.jpg', 40, 40], ['f34.jpg', 80, 20]]);
+        expect(regions()).toEqual([[0, 20], [20, 20], [40, 20], [60, 20], [80, 20]]);
+      });
+
+      test('a still a minute, a clip over several: one region across the pictures, every still shown', async () => {
+        noteClipLength('across.webm', 3);
+        teardown = mountPlayer(el, fr(30), clipCtx([{ from: at(30.5), to: at(33.5), url: 'across.webm' }]), () => {});
+        await flush();
+        press('style-thumbs');
+        expect(pictures().map((p) => p[0])).toEqual(['f30.jpg', 'f31.jpg', 'f32.jpg', 'f33.jpg', 'f34.jpg']);
+        expect(regions()).toEqual([[10, 60]]);
+      });
+
+      test('video playing: the clip lit, the timeline either side of it dimmed', async () => {
+        const every2 = all.filter((f) => (f.ts - T0) / MIN % 2 === 0);
+        const minutes = [30, 31, 32, 33, 34].map((m) => ({ from: at(m), to: at(m + 1), url: `p${m}.webm` }));
+        for (const c of minutes) {noteClipLength(c.url, 1);}
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(minutes), fetch: async (from, to) => every2.filter((f) => f.ts >= from && f.ts <= to) }, () => {});
+        await flush();
+        press('style-thumbs');
+        press('next');   // 10:31
+        expect(hhmm()).toBe('10:31');
+        expect([...el.querySelectorAll('.clip-region')].map((r) => r.classList.contains('lit'))).toEqual([false, true, false, false, false]);
+        expect([...el.querySelectorAll('.shade')].map(pct)).toEqual([[0, 20], [40, 60]]);
+      });
     });
 
     test('a slot of video with no stills: no ticks-or-pictures choice', async () => {

@@ -61,6 +61,7 @@ export const ROLE_NAMES = {
   videoHi: ['video_hi', 'video_url_hi'],
   videoEnd: ['video_end', 'clip_end'],
   videoDuration: ['video_duration', 'video_duration_ms'],
+  videoFps: ['video_fps'],
   timezone: ['timezone', 'tz', 'time_zone'],
   location: ['location'],
   tags: ['tags'],
@@ -288,6 +289,7 @@ export function recordsFromSeries(series: DataFrame[] | undefined, roles: FieldR
     const videoHi = video ? fieldNamed(frame, undefined, ROLE_NAMES.videoHi) : undefined;
     const videoEnd = video ? fieldNamed(frame, undefined, ROLE_NAMES.videoEnd) : undefined;
     const videoLen = video ? fieldNamed(frame, undefined, ROLE_NAMES.videoDuration) : undefined;
+    const videoFps = video ? fieldNamed(frame, undefined, ROLE_NAMES.videoFps) : undefined;
     const host = fieldNamed(frame, roles.host, ROLE_NAMES.host);
     const site = fieldNamed(frame, roles.site, ROLE_NAMES.site);
     const preview = fieldNamed(frame, roles.preview, ROLE_NAMES.preview);
@@ -324,6 +326,8 @@ export function recordsFromSeries(series: DataFrame[] | undefined, roles: FieldR
         const len = videoLen ? Number(videoLen.values[i]) : NaN;
         if (end != null && end > ts) {c.to = end;}
         else if (Number.isFinite(len) && len > 0) {c.to = ts + len;}
+        const fps = videoFps ? Number(videoFps.values[i]) : NaN;
+        if (Number.isFinite(fps) && fps > 0) {c.fps = fps;}
         rec.clips.push(c);
       }
       if (!url) {continue;}
@@ -362,6 +366,7 @@ export interface RawClip {
   to?: number;
   url: string;
   hi?: string;
+  fps?: number;
 }
 
 /** Clips with their ends settled, in time order, one per start (the later
@@ -382,7 +387,7 @@ export function resolveClips(raw: RawClip[], fallback: number, pace?: number): C
   return cs.map((c, i) => {
     const next = cs[i + 1]?.from ?? Infinity;
     const to = c.to !== undefined ? c.to : Math.min(next, c.from + typical);
-    return { from: c.from, to, url: c.url, ...(c.hi ? { hi: c.hi } : {}) };
+    return { from: c.from, to, url: c.url, ...(c.hi ? { hi: c.hi } : {}), ...(c.fps ? { fps: c.fps } : {}) };
   });
 }
 
