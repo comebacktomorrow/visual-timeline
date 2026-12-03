@@ -37,12 +37,12 @@
     ],
     "screenshots": [
       {
-        "name": "Timeline and multiview on a dashboard (dark theme)",
-        "path": "img/screenshot-dashboard.png"
+        "name": "Two days of four USGS river cameras, with gauge heights and a multiview of each river (dark theme)",
+        "path": "img/screenshot-rivers-dark.png"
       },
       {
-        "name": "Timeline and multiview on a dashboard (light theme)",
-        "path": "img/screenshot-dashboard-light.png"
+        "name": "The Sun in four NASA SDO channels, with NOAA X-ray flux and solar flares (light theme)",
+        "path": "img/screenshot-sun-light.png"
       }
     ],
     "version": "%VERSION%",

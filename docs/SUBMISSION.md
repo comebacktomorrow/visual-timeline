@@ -52,14 +52,20 @@ frontend-only.
       [open PRs](https://github.com/comebacktomorrow/visual-timeline/pulls)).
       Dependabot #166 (sign-plugin 4) waits for a move to Node 24.5 or
       later; CI and the release workflow use Node 22.
-- [ ] **Screenshots.** The catalog shows `info.screenshots` from
-      `src/plugin.json`: a dark and a light dashboard shot from 1.x's demo.
-      Optionally replace or add shots of 2.0: the demo stack's Rivers and
-      The Sun dashboards (`docker compose -f demo/docker-compose.yml up`,
-      then `/d/vt-rivers` and `/d/vt-sun`) show it on real data, credits
-      included. Save as PNGs in `src/img/`, compress
-      (`pngquant --quality=80-95`, under webpack's 244 KB warning), and list
-      them in `info.screenshots`. Reviewers check both themes.
+- [x] **Screenshots.** The catalog shows `info.screenshots` from
+      `src/plugin.json`: 2.0's demo stack on real data
+      (`docker compose -f demo/docker-compose.yml up`), Rivers
+      (`/d/vt-rivers`, dark) and The Sun (`/d/vt-sun`, light), so reviewers
+      see both themes. Shot in headless Chromium at 1150 × 2 px, then scaled
+      and `pngquant`ed under webpack's 244 KiB asset warning: Rivers at
+      1500 px, `--quality=55-75`; The Sun at 1725 px, `--quality=60-80`. A
+      256-colour palette can't hold dozens of photos, so the frames lose
+      some colour; full colour would be about 730 KB each (JPEG or PNG),
+      which builds but warns. Retake Rivers only when a load has every chip
+      and gauge line: USGS answers about 4 requests a second, and the
+      dashboard sends 12. `screenshot-dashboard.png` (1.x) stays in
+      `src/img/`, unlisted: the published 1.2.3 listing's README loads it
+      from `main`.
 - [ ] Run `docker compose up` from a clean clone and open each provisioned
       dashboard (the list is in the testing guidance below).
 
