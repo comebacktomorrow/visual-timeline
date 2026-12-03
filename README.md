@@ -132,7 +132,9 @@ stretches the strip draws.
 
 - **Within the slot** (the dashboard's crosshair stays still): hover or drag
   the timeline; ‹ › step frame by frame (← →); ▶ plays the slot's frames
-  round and round, stopping on a gap long enough to show its reason.
+  round and round, stopping on a gap long enough to show its reason. While
+  it plays, hovering leaves it playing: a press or drag moves the playhead,
+  and it plays on from there.
 - **To the next slot:** ‹‹ ›› (Shift+← →), and the dashboard's crosshair
   follows.
 - **Zoom** (the magnifying glass) sets the dashboard's time range to the
