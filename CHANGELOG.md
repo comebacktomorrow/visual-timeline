@@ -1,41 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Video clips play only where they add frames.** A clip plays over a
-  host's frames only where it has at least two of its frames per frame over
-  the same stretch. A clip with about a frame per frame, like NASA SDO's
-  daily movie, is left out, and the player and the flipbook show the frames.
-  The frames also show until a clip's length is known.
-- **A video's frame rate comes from the data:** a `video_fps` field, or the
-  HTTP folder's new **Video frame rate**. A browser doesn't say it, so
-  without one, video plays only where there are no frames.
-- **Play video from here.** Where a slot's clips all fit the player's
-  timeline but there's too much video to play in a few seconds, the bubble
-  over the picture offers "▶ Play video from" the playhead instead of "Zoom
-  in for the video". It plays at real time, on through the slot's clips,
-  with the clip playing lit on the timeline; ▶ and the timeline drive the
-  video until "Show stills". Zoom is still offered when there are more clips
-  than the timeline can show.
-- In the player's thumbnails, the pictures are the slot's frames, including
-  those under a clip, and while video shows, the clip at the playhead is
-  boxed over them at its own times. Frames and clips no longer have to line
-  up: before, each clip took one picture, so a clip with no frame of its own
-  borrowed the one before it, and a long clip hid the frames under it.
-- The window's last slot, when it shows a frame taken on the window's very
-  end, opens the player on that frame. It opened a moment before it.
-- A clip played to its end goes on to the clip right after it. Before, it
-  could skip that clip: a clip's end is the next one's start, and playback
-  moved on from there.
-- Moving the player to another clip keeps the picture on screen until the
-  new clip has its frame: the clip loads out of sight, then takes over.
-  Before, scrubbing back into a clip, the slot buttons and clicks on another
-  clip blanked the video or flashed a still while the clip loaded. The clip
-  just left stays loaded, so going back to it is immediate.
-- A **Video** demo dashboard, on a camera the demo stack generates: a
-  minute of video a minute and a still every 2 minutes, with the time burnt
-  into every frame.
-
 ## 2.0.0-rc.1 (2026-12-02)
 
 The 2.0 pre-release: for trying on a real Grafana before the catalog
@@ -63,12 +27,12 @@ submission. 2.0.0 follows with the same notes.
   thumbnails, played within the slot. Resting on a slot plays them in the
   magnifier.
 - **Video clips, experimental.** A `video` field, or the folder's Video path
-  template, gives hosts clips the player plays over their frames (NASA's
-  daily Sun movies on the demo).
+  template, gives hosts clips the player plays over their frames, where they
+  add frames between them. The demo generates a camera to try it on.
 - **Fewer assumptions about feeds:** irregular feeds, eras from a changing
   cadence, wide tables, and header chips you choose.
-- **Two live demo dashboards** on public data: USGS river cameras and NASA's
-  Sun.
+- **Three live demo dashboards** on public data: USGS river and volcano
+  cameras, and NASA's Sun.
 - **Breaking:** the data source's frames API mode is gone. Read the reference
   worker (or any frames API) through Infinity:
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md).
@@ -79,7 +43,9 @@ submission. 2.0.0 follows with the same notes.
   slot's own timeline: the frames the slot holds, at their true times, as
   ticks or small pictures, over its offline, no-data and pause stretches.
   Hover, drag, ‹ › and ▶ stay within the slot (the dashboard's crosshair
-  stays still; playing stops on a gap to show its reason); ‹‹ ›› move to the
+  stays still; playing stops on a gap to show its reason). While it plays, a
+  mouse passing over the timeline leaves it playing; a press or drag moves
+  the playhead, and it plays on from there. ‹‹ ›› move to the
   next slot, and Zoom sets the dashboard's range to the slot. The popup
   takes the camera's shape.
 - **The hover flipbook** (M10). Resting the cursor on a slot that holds
@@ -101,12 +67,11 @@ submission. 2.0.0 follows with the same notes.
   feed). A `video` field (with `video_hi`, and
   `video_end` or `video_duration`) gives a host clips beside, or instead
   of, its frames. The preview player plays a clip over the frames it
-  covers: a plain bar on its timeline, ▶ round again at the slot's end,
+  covers: boxed on its timeline, ▶ round again at the slot's end,
   muted unless unmuted, HD/SD when there's a larger version, both
   remembered. Its speed starts at 1× and steps ¼× to 16× (**Speed up video
   to fit**, off by default, starts it at what plays the slot's video in
-  about ten seconds); zoomed out, a slot with more video than
-  that plays its frames, as a busy slot does, with Zoom to watch it. The
+  about ten seconds). The
   hover flipbook plays the smaller version (only for a clip in two sizes;
   otherwise it flips the frames). The strip keeps its frames
   (**Mark video on the strip**, off by default, draws a line where there's
@@ -115,16 +80,30 @@ submission. 2.0.0 follows with the same notes.
   A clip with no end lasts a frame's time (one a minute: a minute of video).
   While a clip loads, the player shows the frame underneath and says so.
   Video plays whole or not at all: a slot with more clips than its timeline
-  shows, or more video than 16× plays in ten seconds, plays its frames, with
-  a "Zoom in for the video" bubble. Several clips in a slot play as
-  segments, the next preloading; each has a tick and a thumbnail (the frame
-  nearest its start).
+  shows plays its frames, with a "Zoom in for the video" bubble. One with
+  more video than 16× plays in ten seconds offers "▶ Play video from" the
+  playhead instead: it plays at real time, on through the slot's clips, with
+  the clip playing lit on the timeline, until "Show stills". Several clips
+  in a slot play as segments, each loading out of sight so the picture stays
+  up. Each clip's start is a tick; the thumbnails stay the slot's frames, at
+  their own times, with the clip at the playhead boxed over them.
+- **Video only where it adds frames.** Over a host's frames, a clip plays
+  only where it has at least two of its frames per frame over the same
+  stretch; one with about a frame per frame, like NASA SDO's daily movie, is
+  left out, and the player and the flipbook show the frames. A browser
+  doesn't say a video's frame rate, so the data does: a `video_fps` field,
+  or the HTTP folder's **Video frame rate**. Without one, video plays only
+  where there are no frames. The frames show until a clip's length is known.
 - **Video from a folder** (M11, experimental). The HTTP folder connection's
   **Video path template** finds clips beside the frames; each spans its
-  name's finest time (a day with `{DD}`, an hour with `{HH}`). The demo's
-  **The Sun** plays NASA SDO's daily movies over its stills.
+  name's finest time (a day with `{DD}`, an hour with `{HH}`).
+- A **Video** demo dashboard, on a camera the demo stack generates: a
+  minute of video a minute and a still every 2 minutes, with the time burnt
+  into every frame, to check the picture against the player's time.
 - Fixed: a panel whose query brought new clips but no new frames kept its
   old clips.
+- Fixed: the window's last slot, when it shows a frame taken on the
+  window's very end, opened the player a moment before that frame.
 
 - **A cadence is a promise** (M9, [docs/TIMELINE-MODEL.md](docs/TIMELINE-MODEL.md)).
   The timeline no longer infers a heartbeat and holds every host to it. A
@@ -344,6 +323,12 @@ submission. 2.0.0 follows with the same notes.
   not through a gap or pause band.
 - New catalog screenshots, on the demo's real data: Rivers (dark theme)
   and The Sun (light theme).
+- The Volcanoes demo dashboard opens on 3 hours instead of 24: AshCam
+  publishes only full-size images, and a day of them is about 180 MB. The
+  public dashboards and the README say that none of their feeds is
+  optimised for the panel (no small images, no cache in between).
+- Docs: a host's site is optional, as it has been since frames could come
+  from any data source.
 - **Self-host:** the backend runs as the unprivileged `node` user. It
   starts as root only to hand the frames volume (one made by an earlier
   version holds root's files) and a copy of `.env` to it.

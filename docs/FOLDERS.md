@@ -56,7 +56,7 @@ listed, unless the query already names them.
 | One folder per camera, a file per minute                                  | HTML      | `{host}/{YYYY}{MM}{DD}-{HH}{mm}{ss}.jpg`                                                                                                                                          |
 | Daily folders with small and large sizes                                  | JSON      | `{site}/{host}/{YYYY}-{MM}-{DD}/{HH}{mm}{ss}_{variant}.jpg`                                                                                                                       |
 | Epoch names                                                               | HTML      | `{host}/{epoch_ms}.jpg`                                                                                                                                                           |
-| NASA SDO (the Sun), `https://sdo.gsfc.nasa.gov/assets/img`                | HTML      | `browse/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_{HH}{mm}{ss}_{variant}_{host}.jpg` (small `512`, large `2048`); video `dailymov/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_1024_{host}.mp4`          |
+| NASA SDO (the Sun), `https://sdo.gsfc.nasa.gov/assets/img`                | HTML      | `browse/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_{HH}{mm}{ss}_{variant}_{host}.jpg` (small `512`, large `2048`)                                                                            |
 | NOAA GOES-19 Band 13, `https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS` | HTML      | `{host}/{YYYY}{DDD}{HH}{mm}_GOES19-ABI-CONUS-13-{variant}.jpg` (host `13`: set the query's Hosts to `13`, so only that band's folder is read; small `625x375`, large `2500x1500`) |
 | USGS river cameras, `https://usgs-nims-images.s3.amazonaws.com`           | S3 bucket | `{variant}/{host}/{host}___{YYYY}-{MM}-{DD}T{HH}-{mm}-{ss}Z.jpg` (small `thumbnail`, large `720`)                                                                                 |
 
@@ -83,6 +83,11 @@ as for images. The preview player plays a clip over the frames it covers
 (README: Video clips). Frames are still what fill the strip, so keep them
 coming beside the video.
 
+Video earns its place where it has frames between your frames: a camera's
+clip at 25 frames a second beside a still a minute. NASA SDO's daily movies
+(`dailymov/`) don't, which is why the demo leaves them out: a frame every 10
+minutes, as its stills have, at half their size.
+
 Set **Video frame rate** to the clips' frames a second: a browser doesn't
 say it. Video is played over the frames only where it has at least two of
 its frames per frame over the same stretch (its length times its rate). A
@@ -104,10 +109,9 @@ a folder the demo stack generates, with clips that do add frames
 `{host}/{YYYY}-{MM}-{DD}/{HH}{mm}.mp4` (each clip a minute), frame rate 25,
 JSON listing.
 
-NASA's movies are about 13 MB each, from a slow server, with their index at
-the end of the file: the player shows the frame underneath, and says it's
-loading, until the video can play. Your own clips will start sooner served
-with their index first (`ffmpeg -movflags +faststart`).
+A clip with its index at the end of the file (as NASA's are) shows the frame
+underneath, and says it's loading, until enough of it is in; serve yours with
+their index first (`ffmpeg -movflags +faststart`) and they start sooner.
 
 ## Serving a folder
 

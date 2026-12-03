@@ -132,7 +132,9 @@ stretches the strip draws.
 
 - **Within the slot** (the dashboard's crosshair stays still): hover or drag
   the timeline; ‹ › step frame by frame (← →); ▶ plays the slot's frames
-  round and round, stopping on a gap long enough to show its reason.
+  round and round, stopping on a gap long enough to show its reason. While
+  it plays, hovering leaves it playing: a press or drag moves the playhead,
+  and it plays on from there.
 - **To the next slot:** ‹‹ ›› (Shift+← →), and the dashboard's crosshair
   follows.
 - **Zoom** (the magnifying glass) sets the dashboard's time range to the
@@ -211,9 +213,10 @@ docker compose -f demo/docker-compose.yml up
 
 The first run builds the plugin, so it takes a few minutes. The dashboard has
 a timeline, two multiview grids and a time series panel to show the shared
-crosshair, all on the built-in demo data. Port 3300 taken? Prefix the command
-with `DEMO_PORT=3301`. The Video dashboard's camera (below) uses port 3310:
-for another, prefix `DEMO_CAMERA_PORT=3311` too (its data source follows).
+crosshair, all on the built-in demo data. It runs on port 3300 by default; to
+use another, prefix the command with `DEMO_PORT=3301`. The Video dashboard's
+camera (below) uses port 3310: for another, prefix `DEMO_CAMERA_PORT=3311`
+too (its data source follows).
 
 Three more dashboards there read real, public feeds (they need internet access):
 
@@ -231,7 +234,12 @@ Three more dashboards there read real, public feeds (they need internet access):
   night from the same API as a state.
 
 They are examples of the panel on data it knows nothing about: a folder, a
-bucket and three JSON APIs, none of them made for it.
+bucket and three JSON APIs, none of them made for it. Nor are they optimised
+for it: the frames load straight from each source into the browser, at the
+sizes it publishes, with nothing in between to resize or cache them. So
+Volcanoes opens on 3 hours: a day of it is about 180 MB, because AshCam
+publishes only full-size images. For your own frames, see
+[Small and large images](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/FOLDERS.md#small-and-large-images).
 
 One more needs no internet: **Video** (`/d/vt-video`) reads a camera the
 stack makes up. ffmpeg writes a minute of video every minute (25 frames a
@@ -243,8 +251,8 @@ over the stills.
 
 ## Filter by site, host and tag
 
-Every host has an id, a site and optional `key=value` tags, and
-panels can be filtered by any of them, the way Grafana filters Prometheus or
+Every host has an id, and can have a site and `key=value` tags. Panels
+can be filtered by any of them, the way Grafana filters Prometheus or
 Loki data by label:
 
 - **In a panel's Query tab:** **Sites**, **Hosts** and **Tags** fields. Each

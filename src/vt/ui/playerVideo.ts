@@ -173,13 +173,23 @@ export function makePlayerVideo(host: PlayerVideoHost): PlayerVideo {
       pendingT = null;
       flushReady();
     });
-    // the spare's picture at the playhead: it can take the stage
-    v.addEventListener('seeked', () => { if (v === spare) { spareSeeking = false; trySwap(); } });
-    for (const e of ['loadeddata', 'canplay']) {v.addEventListener(e, () => { if (v === spare) {trySwap();} });}
-    // a picture once its first frame is in, until its source changes (a
-    // seek drops readyState too, but the last picture stays up)
+    // the spare's seek is done (its picture, if drawn, is at the playhead):
+    // registered before drawn, which may then let it take the stage
+    v.addEventListener('seeked', () => { if (v === spare) {spareSeeking = false;} });
+    // a picture once a frame at its position is in, until its source
+    // changes (a later seek drops readyState too, but the last picture
+    // stays up). Not loadeddata alone: Chromium fires it for the frame at
+    // 0 s while the first seek (to the playhead) is under way, before
+    // anything is drawn, so the still hid behind a black video while a
+    // long file loaded up to the playhead. A seek can land before its frame
+    // is decoded, and the rise after it fires only canplay. The spare, once
+    // drawn at the playhead, takes the stage
+    const drawn = () => {
+      if (!v.seeking && v.readyState >= 2) {v.dataset.pic = '1';}
+      if (v === spare) {trySwap();}
+    };
     v.addEventListener('loadstart', () => { delete v.dataset.pic; });
-    v.addEventListener('loadeddata', () => { v.dataset.pic = '1'; if (v === spare) {trySwap();} });
+    for (const e of ['loadeddata', 'canplay', 'seeked', 'playing']) {v.addEventListener(e, drawn);}
     for (const e of ['waiting', 'seeking', 'loadstart']) {v.addEventListener(e, () => { if (v === video) { picture(); waitFor(v.readyState < 3); } });}
     for (const e of ['loadeddata', 'canplay', 'playing', 'seeked']) {v.addEventListener(e, () => { if (v === video) { picture(); waitFor(v.readyState < 3 && v.seeking); } });}
     // a larger version that won't play: the smaller one

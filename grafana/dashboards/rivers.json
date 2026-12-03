@@ -516,14 +516,14 @@
       "type": "text",
       "title": "",
       "gridPos": {
-        "h": 3,
+        "h": 4,
         "w": 24,
         "x": 0,
         "y": 30
       },
       "options": {
         "mode": "markdown",
-        "content": "Images and water levels: **U.S. Geological Survey** (public domain), from its [HIVIS](https://apps.usgs.gov/hivis/) river cameras and [Water Data for the Nation](https://waterdata.usgs.gov/). Cameras: Colorado River at Lees Ferry (gauge 09380000), Merced River at Happy Isles Bridge in Yosemite (11264500), Mississippi River at St Paul (05331000), Ohio River at the McAlpine Dam, Louisville (03293551). Most cameras need daylight, so each night is a gap in its own time zone."
+        "content": "Images and water levels: **U.S. Geological Survey** (public domain), from its [HIVIS](https://apps.usgs.gov/hivis/) river cameras and [Water Data for the Nation](https://waterdata.usgs.gov/). Cameras: Colorado River at Lees Ferry (gauge 09380000), Merced River at Happy Isles Bridge in Yosemite (11264500), Mississippi River at St Paul (05331000), Ohio River at the McAlpine Dam, Louisville (03293551). Most cameras need daylight, so each night is a gap in its own time zone. **Not optimised:** the frames load straight from the USGS bucket into your browser, with nothing in between to resize or cache them; two days is about 400 frames (4 MB)."
       }
     }
   ]

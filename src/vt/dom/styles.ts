@@ -344,7 +344,10 @@ const CSS = `
 .ktl-pop.player.video .stage img { display:none; }
 .ktl-pop.player.video.no-picture .stage img[src] { display:block; }
 .ktl-pop.player.video.no-picture .stage video { display:none; }
-.ktl-pop.player.video.loading .stage .state { color:var(--ktl-text); font-weight:500; opacity:.85; }
+/* over the still a video shows while it loads: on a pill, as the zoom bubble
+ * is, so it reads over a picture's own burnt-in caption */
+.ktl-pop.player.video.loading .stage .state { color:var(--ktl-text); font-weight:500; left:50%; right:auto;
+  transform:translateX(-50%); padding:1px 10px; border-radius:12px; background:var(--ktl-float-bg); white-space:nowrap; }
 .ktl-pop.player:not(.has-clip) button[data-a="mute"], .ktl-pop.player:not(.has-clip) button[data-a="hd"],
 .ktl-pop.player:not(.has-hi) button[data-a="hd"] { display:none; }
 .ktl-pop.player.off .stage img { opacity:.35; }

@@ -6,9 +6,10 @@ import type { Frame } from '../types';
 /* The preview player's scrubber (player.ts): the current slot's own
  * timeline. It draws the slot's stretches (dropped, no data, pauses, a
  * clip's part), a tick per frame shown and, as thumbnails, pictures of
- * them; it follows the mouse (a press and drag holds on to it), and, when
- * focused, steps with ←/→ and goes to the slot's ends with Home/End. It's a
- * slider: its value is the playhead, read out as the time shown. */
+ * them; it follows the mouse when stopped (a press and drag holds on to it,
+ * and while playing only a press moves it), and, when focused, steps with
+ * ←/→ and goes to the slot's ends with Home/End. It's a slider: its value is
+ * the playhead, read out as the time shown. */
 
 /* As thumbnails, a picture per THUMB_PX of the frames shown. */
 const THUMB_PX = 48;
@@ -27,6 +28,11 @@ export interface ScrubberHost {
   style(): ScrubStyle;
   /** the mouse, Home or End: pause, and the playhead to t */
   seekTo(t: number): void;
+  /** the slot is playing: a mouse passing over doesn't move the playhead */
+  playing(): boolean;
+  /** a press on the timeline (true) and its release (false): playing pauses
+   * while it's held, and plays on from where it's let go */
+  hold(on: boolean): void;
   /** ←/→: the previous or next stop */
   step(dir: 1 | -1): void;
 }
@@ -171,17 +177,34 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
     setStyle(z, 'width', c ? Math.max(0, 100 - xOf(c.to)) + '%' : '0%');
   }
 
-  // the scrubber follows the mouse, as the strip does (pausing playback);
-  // a press and drag holds on to it
+  // stopped, the scrubber follows the mouse, as the strip does. Playing, a
+  // mouse passing over it (on its way to the buttons under it) leaves it
+  // playing; a press and drag holds on to it, and it plays on from where
+  // it's let go
   const tAt = (clientX: number) => {
     const r = scrub.getBoundingClientRect();
     return slot().from + Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width))) * span();
   };
-  scrub.addEventListener('pointermove', (e) => host.seekTo(tAt(e.clientX)));
-  scrub.addEventListener('pointerdown', (e) => {
-    scrub.setPointerCapture?.(e.pointerId);
+  let held = false;
+  scrub.addEventListener('pointermove', (e) => {
+    if (!held && host.playing()) {return;}
     host.seekTo(tAt(e.clientX));
   });
+  scrub.addEventListener('pointerdown', (e) => {
+    // the first finger, or the main button: a second finger or a right-click
+    // would lose whether it was playing
+    if (held || e.isPrimary === false || e.button > 0) {return;}
+    scrub.setPointerCapture?.(e.pointerId);
+    held = true;
+    host.hold(true);
+    host.seekTo(tAt(e.clientX));
+  });
+  const letGo = () => {
+    if (!held) {return;}
+    held = false;
+    host.hold(false);
+  };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {scrub.addEventListener(ev, letGo);}
 
   // its own keys, when it has focus: a step, or the slot's ends
   scrub.addEventListener('keydown', (e) => {

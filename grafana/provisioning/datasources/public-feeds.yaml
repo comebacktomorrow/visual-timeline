@@ -21,9 +21,9 @@ datasources:
       largeVariant: '720'
 
   # NASA SDO: the Sun, a folder per day with an HTML listing; the channel and
-  # the image size are in each file's name. Stills under browse/, and a movie
-  # of each whole UTC day under dailymov/ (about 7 s, 1024 px; published once
-  # the day is over): the video template's {DD} makes each clip span its day.
+  # the image size are in each file's name. NASA also publishes a movie of
+  # each day under dailymov/, but not here: it has a frame every 10 minutes,
+  # as the stills do, at half their size (1024 px), so it adds nothing to them.
   - name: NASA SDO
     type: savvycocoa1919-visualtimeline-datasource
     uid: vt-nasa-sdo
@@ -34,7 +34,6 @@ datasources:
       folderUrl: https://sdo.gsfc.nasa.gov/assets/img
       listing: html
       template: 'browse/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_{HH}{mm}{ss}_{variant}_{host}.jpg'
-      videoTemplate: 'dailymov/{YYYY}/{MM}/{DD}/{YYYY}{MM}{DD}_1024_{host}.mp4'
       smallVariant: '512'
       largeVariant: '2048'
 
