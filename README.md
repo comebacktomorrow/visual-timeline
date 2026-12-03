@@ -26,7 +26,7 @@ image and a host.
 
 The app is enabled on install and has no pages of its own.
 
-![Visual Timeline panels on a Grafana dashboard: a timeline and multiview grids](https://raw.githubusercontent.com/comebacktomorrow/visual-timeline/main/src/img/screenshot-dashboard.png)
+![Visual Timeline on a Grafana dashboard: two days of four USGS river cameras, their gauge heights, and a multiview of each river](https://raw.githubusercontent.com/comebacktomorrow/visual-timeline/main/src/img/screenshot-rivers-dark.png)
 
 ## What it shows
 

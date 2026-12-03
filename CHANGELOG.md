@@ -304,6 +304,10 @@ submission. 2.0.0 follows with the same notes.
   band. Slots narrower than the stripes' repeat (a night of 10-minute
   slots on a two-day range) broke it into tiles; it also stayed aligned
   only until the panel was resized.
+- The hairlines that separate frames are drawn only between two frames,
+  not through a gap or pause band.
+- New catalog screenshots, on the demo's real data: Rivers (dark theme)
+  and The Sun (light theme).
 - **Self-host:** the backend runs as the unprivileged `node` user. It
   starts as root only to hand the frames volume (one made by an earlier
   version holds root's files) and a copy of `.env` to it.
