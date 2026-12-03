@@ -1,5 +1,6 @@
-import type { Backend, Clip, DropMark, Frame, Slot, SourceDecl, SourceModel, TickSlot, TimeWindow } from '../types';
+import type { Backend, Clip, ClipGrid, DropMark, Frame, Slot, SourceDecl, SourceModel, TickSlot, TimeWindow } from '../types';
 import { erasFor, pauseInfo, type PauseSubject } from './eras';
+import { MIN_FRAMES_PER_STILL } from './reel';
 import { buildIntervals, type HoldLimit, type Interval, type Intervals, type PauseSpan } from './intervals';
 
 /* A host's window as the strip draws it (docs/TIMELINE-MODEL.md): its frames
@@ -26,6 +27,35 @@ export interface ModelOptions {
   expected?: number;
   /** the interval the frames were asked for at (ms): Grafana's $__interval */
   sample?: number;
+  /** the host's seconds of video per ms of clip, when already known
+   * (ui/clipLength.ts): its slots can shrink to its clips at once */
+  videoRatio?: number;
+}
+
+/* Clip-sized slots. Zoomed in as far as a host's stills allow (a slot a
+ * still's time), a host whose video adds frames to its stills (as
+ * Reel.addsFrames judges it: at least MIN_FRAMES_PER_STILL of its frames
+ * per still) gets slots as short as its clips: each slot is one clip, and
+ * the player maps one to one. Its edges are the clips' (a clip's start,
+ * plus a multiple of the step), and the step is a whole number of clips,
+ * coarsened to the pixel budget. Null, the stills' grid: no clip with a
+ * frame rate, the clips' length not known yet (ratio), clips no shorter
+ * than a still's time, video that adds no frames (a daily timelapse), or
+ * zoomed out far enough that the stills' grid is already finer. The clips'
+ * length is the median's, their frame rate that clip's. */
+export function clipGrid(
+  clips: Clip[], ratio: number | null, stillBase: number, stillStep: number, activeSpan: number, budgetSlots: number
+): ClipGrid | null {
+  if (ratio === null || !(ratio > 0)) {return null;}
+  const timed = clips.filter((c) => c.fps && c.fps > 0 && c.to > c.from).sort((a, z) => (a.to - a.from) - (z.to - z.from));
+  if (!timed.length) {return null;}
+  const mid = timed[Math.floor(timed.length / 2)];
+  const len = mid.to - mid.from;
+  if (len < 1000 || len >= stillBase) {return null;}
+  if (stillBase * ratio * mid.fps! < MIN_FRAMES_PER_STILL) {return null;}
+  const step = len * Math.max(1, Math.ceil(activeSpan / len / Math.max(4, budgetSlots)));
+  if (step >= stillStep) {return null;}
+  return { step, offset: (((mid.from + step / 2) % step) + step) % step };
 }
 
 export async function buildSourceModel(
@@ -49,6 +79,8 @@ export async function buildSourceModel(
   const wanted = promised ? 1.5 * maxCadence + step
     : typeof hold === 'number' ? hold : LOOKBACK_UNPROMISED;
   const lookback = Math.min(wanted, LOOKBACK_STEPS * step);
+  const gridFor = (clips: Clip[], ratio: number | null) => clipGrid(clips, ratio, base, step, activeSpan, budgetSlots);
+  let lastNow = opts.now ?? Date.now();
 
   const now0 = opts.now ?? Date.now();
   // every frame when the backend holds them all (records): slots then know
@@ -82,13 +114,23 @@ export async function buildSourceModel(
 
   const model: SourceModel = {
     eras, step, promised, frames: [], clips: [], intervals: [], slots: [], drops: [], lastActive: null,
+    clipGrid: null, videoRatio: opts.videoRatio && opts.videoRatio > 0 ? opts.videoRatio : null,
     slotAt: () => null, intervalAt: () => null,
+    setVideoRatio(ratio: number): boolean {
+      if (!(ratio > 0) || ratio === model.videoRatio) {return false;}
+      const before = model.clipGrid;
+      model.videoRatio = ratio;
+      if (gridFor(model.clips, ratio)?.step === before?.step) {return false;}
+      model.refresh([], lastNow);
+      return true;
+    },
     // frames for a span (the player's), judged at the interval they were
     // asked for at: the span's own (0: every frame), else the panel's
     intervalsFor: (frames, window, now, sample, clips) => buildIntervals({
       frames, promiseAt, pauses, hold, window, now, promiseOverride: expected, sample: sample ?? opts.sample, clips: clips ?? model.clips,
     }).intervals,
     refresh(fresh: Frame[], now: number, clips?: Clip[]) {
+      lastNow = now;
       if (clips) {
         const byFrom = new Map(model.clips.map((c) => [c.from, c]));
         for (const c of clips) {byFrom.set(c.from, c);}
@@ -107,8 +149,18 @@ export async function buildSourceModel(
         frames: model.frames, promiseAt, pauses, hold, window: P, now, step: promised && thinned ? step : undefined,
         promiseOverride: expected, sample: opts.sample, clips: model.clips,
       });
+      // zoomed in on a host whose video adds frames: a slot a clip, and a
+      // slot with no still of its own shows the clip under its tick, not
+      // the still in force (that still is the slot before's)
+      const grid = gridFor(model.clips, model.videoRatio);
+      model.clipGrid = grid;
+      const videoAt = grid ? (t: number) => {
+        let c: Clip | null = null;
+        for (const x of model.clips) {if (x.from <= t && t < x.to) {c = x;}}
+        return c;
+      } : undefined;
       // each slot's cadence: the promise in force at its tick, or the typical gap
-      const { slots, drops } = sample(built, step, (t) => promiseAt(t) ?? base);
+      const { slots, drops } = sample(built, grid?.step ?? step, (t) => promiseAt(t) ?? base, grid?.offset ?? 0, videoAt);
       model.intervals = built.intervals;
       model.intervalAt = built.at;
       model.slots = slots;
@@ -125,7 +177,9 @@ export async function buildSourceModel(
  * the spacer past now), a tick at every multiple of the step; each tick's
  * slot reaches halfway to its neighbours, and the stretch's ends. A stretch
  * too short for a tick gets one slot, sampled at its middle. */
-function sample(built: Intervals, step: number, cadenceAt: (t: number) => number): { slots: Slot[]; drops: DropMark[] } {
+function sample(
+  built: Intervals, step: number, cadenceAt: (t: number) => number, offset = 0, videoAt?: (t: number) => Clip | null
+): { slots: Slot[]; drops: DropMark[] } {
   const ivs = built.intervals;
   const frames = built.frames;
   const slots: Slot[] = [];
@@ -150,7 +204,7 @@ function sample(built: Intervals, step: number, cadenceAt: (t: number) => number
     const ticks: number[] = [];
     // both ends inclusive: a frame on the window's end, or on a pause's
     // start (a goodbye frame), is the stretch's last
-    for (let t = Math.ceil(a / step) * step; t <= b; t += step) {ticks.push(t);}
+    for (let t = Math.ceil((a - offset) / step) * step + offset; t <= b; t += step) {ticks.push(t);}
     if (!ticks.length) {ticks.push((a + b) / 2);}
     for (let k = 0; k < ticks.length; k++) {
       const t = ticks[k];
@@ -160,12 +214,16 @@ function sample(built: Intervals, step: number, cadenceAt: (t: number) => number
       while (fi < frames.length && frames[fi].ts < x0) {fi++;}
       let count = 0, best: Frame | null = null;
       const last = k === ticks.length - 1;
-      for (let m = fi; m < frames.length && (frames[m].ts < x1 || (last && frames[m].ts === x1)); m++) {
+      // (a frame on the stretch's end is its last slot's; on a clip grid,
+      // the next clip's, unless a tick is there)
+      for (let m = fi; m < frames.length && (frames[m].ts < x1 || (last && (!videoAt || t === b) && frames[m].ts === x1)); m++) {
         count += frames[m].count && frames[m].count! > 1 ? frames[m].count! : 1;
         if (!best || Math.abs(frames[m].ts - t) < Math.abs(best.ts - t)) {best = frames[m];}
       }
+      // on a clip grid, a slot with no still of its own is its clip's
+      const video = !best && videoAt ? videoAt(Math.min(t, b - 1)) : null;
       // the last slot of a stretch reads its end (at the live edge: now)
-      const at = best ? null : built.at(last ? b - 1 : Math.min(t, b - 1));
+      const at = best || video ? null : built.at(last ? b - 1 : Math.min(t, b - 1));
       const sl: TickSlot = {
         ts: t, x0, span: x1 - x0, cadence: cadenceAt(t), step, count,
         frame: best ?? (at && at.kind === 'frame' ? at.frame! : null),
@@ -173,6 +231,7 @@ function sample(built: Intervals, step: number, cadenceAt: (t: number) => number
       };
       if (!best && at && at.kind === 'nodata') {sl.nodata = true;}
       if (!best && at && at.kind === 'clip') {sl.clip = at.clip;}
+      if (video) {sl.clip = video;}
       slots.push(sl);
     }
     i = j;

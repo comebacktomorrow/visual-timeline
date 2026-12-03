@@ -13,7 +13,7 @@ import { playerContext } from '../ui/playerContext';
 import { makeFlipbook } from './flipbook';
 import { Reel } from '../model/reel';
 import { loopClipSpan, makeVideo, releaseVideo } from '../ui/media';
-import { measureReel, noteClipLength } from '../ui/clipLength';
+import { hostRatio, measureReel, noteClipLength } from '../ui/clipLength';
 import type { Card, TimelineState } from './state';
 
 /* Post-layout dressing, idempotent and re-runnable: wide pause bands carry
@@ -185,6 +185,18 @@ export function buildCard(s: TimelineState, decl: SourceDecl, model: SourceModel
   // ~12px they read as zebra noise rather than structure
   renderStrip(s, model, strip, host, tt);
   dressStrip(model);   // hatch alignment + band labels (re-run post-reveal)
+  // a host with video at a frame rate: learn how long its clips play, once
+  // per host, and the strip may then shrink its slots to them (clipGrid)
+  const timed = model.videoRatio === null ? model.clips.find((c) => c.fps && c.fps > 0) : undefined;
+  if (timed) {
+    void hostRatio(decl.site + '/' + decl.id, timed).then((r) => {
+      if (!r || s.destroyed || !model.setVideoRatio(r)) {return;}
+      renderStrip(s, model, strip, host, tt);
+      if (strip.clientWidth > 0) {dressStrip(model);}
+      // the magnifier re-reads the slot under the crosshair
+      if (rec) { rec.shown = null; setCursor(s, s.cursorT, null, true); }
+    });
+  }
   // the hover flipbook: a slot of several frames plays them in the
   // magnifier once the cursor has rested on it (flipbook.ts)
   let rec: Card | null = null;

@@ -218,12 +218,29 @@ export interface DropMark {
   to: number;
 }
 
+/* A finer grid for a host's slots, from its video (clipGrid): slots `step`
+ * long, their edges at `offset` plus a multiple of it. */
+export interface ClipGrid {
+  step: number;
+  offset: number;
+}
+
 /* what buildSourceModel returns: rebuilt in place by refresh() as the live
  * poll brings frames and time passes */
 export interface SourceModel {
   eras: Era[];
-  /* the slot duration: the step frames are fetched and sampled at */
+  /* the slot duration: the step frames are fetched and sampled at (but
+   * where clipGrid samples finer) */
   step: number;
+  /* the finer grid a host's video gives its slots, zoomed in (clipGrid in
+   * model/slots.ts): a slot a clip long, its edges on the clips'; null:
+   * the stills' grid */
+  clipGrid: ClipGrid | null;
+  /* the host's seconds of video per ms of the time its clips cover, once
+   * known (ui/clipLength.ts): null until then */
+  videoRatio: number | null;
+  /* sets videoRatio and resamples; true when the slots changed */
+  setVideoRatio(ratio: number): boolean;
   /* whether the source's cadence is a promise (not inferred) */
   promised: boolean;
   /* every frame fetched, in time order */

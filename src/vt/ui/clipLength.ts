@@ -73,3 +73,22 @@ export async function measureReel(reel: Reel, key?: string): Promise<boolean> {
   reel.ratio = r;
   return true;
 }
+
+/** A host's seconds of video per ms of clip, if already learned. */
+export function knownRatio(key: string): number | null {
+  return ratios.get(key) ?? null;
+}
+
+/** A host's seconds of video per ms of clip: remembered, else from a
+ * clip's length (one metadata load per host, as measureReel's). Null when
+ * the clip won't say. The strip's clip-sized slots wait on it
+ * (model/slots.ts clipGrid). */
+export async function hostRatio(key: string, clip: { from: number; to: number; url: string }): Promise<number | null> {
+  const known = ratios.get(key);
+  if (known) {return known;}
+  const s = await clipLength(clip.url);
+  if (!s) {return null;}
+  const r = s / Math.max(1, clip.to - clip.from);
+  ratios.set(key, r);
+  return r;
+}

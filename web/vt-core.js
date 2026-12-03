@@ -450,6 +450,343 @@ var VTCore = (() => {
     return { label, classes: color ? ["paused", "tinted"] : ["paused"], ...color ? { color } : {} };
   }
 
+  // src/vt/model/playhead.ts
+  function frameIndexAt(frames, t) {
+    let lo = 0, hi = frames.length - 1, out = -1;
+    while (lo <= hi) {
+      const mid = lo + hi >> 1;
+      if (frames[mid].ts <= t) {
+        out = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return out;
+  }
+
+  // src/vt/model/reel.ts
+  function videoTime(clip, t, duration) {
+    const f = (t - clip.from) / Math.max(1, clip.to - clip.from);
+    return Math.max(0, Math.min(1, f)) * duration;
+  }
+  function playVideo(v) {
+    try {
+      return Promise.resolve(v.play());
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+  function clipTime(clip, seconds, duration) {
+    const f = duration > 0 ? seconds / duration : 0;
+    return clip.from + Math.max(0, Math.min(1, f)) * (clip.to - clip.from);
+  }
+  var PLAY_TARGET_S = 10;
+  var MAX_RATE = 16;
+  var MIN_FRAMES_PER_STILL = 2;
+  var isGap = (k) => k === "dropped" || k === "nodata" || k === "paused";
+  var Reel = class {
+    /** `seed`: a frame to show until the reel loads (the one clicked); it's
+     * not kept once the slot's own frames arrive */
+    constructor(src, slot, seed) {
+      this.src = src;
+      this.slot = slot;
+      /** the slot's frames, and the one in force at its start */
+      this.frames = [];
+      /** the stretches over the slot */
+      this.intervals = [];
+      /** the video clips over the slot */
+      this.clips = [];
+      /** seconds of video per ms of the time a clip covers (a host's clips are
+       * alike: a timelapse's few, real time's a thousandth), once a clip's
+       * length is known; null until then */
+      this.ratio = null;
+      /** the most items the view can tell apart (the player's ticks): video is
+       * played only when every clip in the slot is one of them */
+      this.capacity = Infinity;
+      /** a video session: the viewer chose to watch the slot's video, however
+       * long (the player's "Play video from here"); its clips play over the
+       * stills, at real time, while they all fit the view */
+      this.session = false;
+      this.seq = 0;
+      if (seed) {
+        this.frames = [seed];
+      }
+    }
+    /** Fetches the slot: at most `points` frames over it and the slot before
+     * (for the frame in force at its start), judged at the interval they were
+     * asked for at. False when another load started meanwhile. */
+    async load(points) {
+      const seq = ++this.seq;
+      const { from, to } = this.slot;
+      let got = [];
+      let clips = [];
+      let sample2;
+      try {
+        if (this.src.clips) {
+          clips = await this.src.clips(from, to);
+        }
+        if (this.src.detail) {
+          const n = Math.max(2, Math.floor(points));
+          const all = await this.src.detail(from - this.src.step, to, n);
+          sample2 = Math.ceil((to - from + this.src.step) / n);
+          got = [...all.filter((f) => f.ts < from).slice(-1), ...all.filter((f) => f.ts >= from)];
+        } else {
+          const before = (await this.src.fetch(from - this.src.step * 2, from)).filter((f) => f.ts < from);
+          got = [...before.slice(-1), ...await this.src.fetch(from, to)];
+        }
+      } catch (e) {
+        console.warn("[visual-timeline] fetching a slot's frames failed:", e);
+      }
+      if (seq !== this.seq) {
+        return false;
+      }
+      const byTs = /* @__PURE__ */ new Map();
+      for (const f of got) {
+        byTs.set(f.ts, f);
+      }
+      if (!byTs.size) {
+        for (const f of this.frames) {
+          byTs.set(f.ts, f);
+        }
+      }
+      this.frames = [...byTs.values()].sort((a, z) => a.ts - z.ts);
+      this.clips = clips.filter((c) => c.to > from && c.from < to).sort((a, z) => a.from - z.from);
+      this.intervals = this.src.intervals(this.frames, { from, to }, sample2, this.clips);
+      return true;
+    }
+    /** the clips' parts of the slot that add frames to its stills
+     * (addsFrames), in order, not overlapping (where two overlap, the later
+     * one from its start) */
+    clipSpans() {
+      return this.allSpans().filter((c) => this.addsFrames(c));
+    }
+    /** every clip's part of the slot, whether it adds frames or not */
+    allSpans() {
+      const out = [];
+      const { from, to } = this.slot;
+      this.clips.forEach((c, i) => {
+        const next = this.clips[i + 1];
+        const a = Math.max(c.from, from), b = Math.min(c.to, to, next ? Math.max(next.from, from) : Infinity);
+        if (b > a) {
+          out.push({ clip: c, from: a, to: b });
+        }
+      });
+      return out;
+    }
+    /** whether a clip's part adds frames to the host's stills: its frames
+     * (its length times its frame rate) are at least MIN_FRAMES_PER_STILL per
+     * still over the same stretch, from the still in force at its start (or
+     * the clip's start, if later) to its end. Over no stills, it does. Over
+     * stills, a clip with no frame rate never does, and one whose length
+     * (ratio) is unknown doesn't yet: the stills show until it's known. */
+    addsFrames(c) {
+      let stills = 0;
+      let from = c.from;
+      for (const f of this.frames) {
+        if (f.ts >= c.to) {
+          break;
+        }
+        if (f.ts > c.from) {
+          stills += f.count && f.count > 1 ? f.count : 1;
+        } else {
+          stills = 1;
+          from = Math.max(c.clip.from, f.ts);
+        }
+      }
+      if (!stills) {
+        return true;
+      }
+      const fps = c.clip.fps;
+      if (!fps || !(fps > 0) || this.ratio === null) {
+        return false;
+      }
+      return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
+    }
+    /** the stretches over the slot, but a clip that adds no frames is no
+     * clip: what it covered is no data again */
+    stretches() {
+      if (!this.intervals.some((iv) => iv.kind === "clip")) {
+        return this.intervals;
+      }
+      const used = new Set(this.clipSpans().map((c) => c.clip));
+      return this.intervals.map((iv) => {
+        if (iv.kind !== "clip" || iv.clip && used.has(iv.clip)) {
+          return iv;
+        }
+        const { clip: _clip, ...rest } = iv;
+        return { ...rest, kind: "nodata" };
+      });
+    }
+    /** how much video the slot holds (s), once a clip's length is known */
+    videoSeconds() {
+      if (this.ratio === null) {
+        return null;
+      }
+      return this.clipSpans().reduce((a, c) => a + (c.to - c.from) * this.ratio, 0);
+    }
+    /** how fast the slot's video plays to be watched in PLAY_TARGET_S: 1, or
+     * faster, up to MAX_RATE; null when it's longer than that, or holds more
+     * clips than the view can show (zoomed out: the slot is sampled, as
+     * frames are; leaving clips out would break the video's flow). Its length
+     * unknown yet, 1. */
+    videoRate() {
+      if (!this.fits()) {
+        return null;
+      }
+      const v = this.videoSeconds();
+      if (this.session && v !== null && v > PLAY_TARGET_S * MAX_RATE) {
+        return 1;
+      }
+      if (v === null || v <= PLAY_TARGET_S) {
+        return 1;
+      }
+      return v <= PLAY_TARGET_S * MAX_RATE ? v / PLAY_TARGET_S : null;
+    }
+    /** every clip in the slot is one the view can show: none is left out */
+    fits() {
+      return this.clipSpans().length <= this.capacity;
+    }
+    /** the slot's video fits the view but is too long to watch in a few
+     * seconds: it plays only in a video session */
+    long() {
+      return !this.session && this.clipSpans().length > 0 && this.fits() && this.videoRate() === null;
+    }
+    /** the clips' parts that play over the stills: all, while the slot's
+     * video is short enough to watch; none when it's sampled */
+    watched() {
+      return this.videoRate() === null ? [] : this.clipSpans();
+    }
+    /** the slot's pictures, at most n, evenly through it: every still taken
+     * within it, those a clip plays over too (the player's thumbnails, with
+     * the clips drawn over them where they fall) */
+    pictures(n) {
+      const fs = this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to);
+      if (fs.length <= n) {
+        return fs;
+      }
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        out.push(fs[Math.floor(i * fs.length / n)]);
+      }
+      return out;
+    }
+    /** the watched clip's part of the slot in force at t, if any */
+    clipAt(t) {
+      return this.watched().find((c) => c.from <= t && t < c.to) ?? null;
+    }
+    /** what plays: more than one stop, or a clip */
+    playable(n) {
+      return this.stops(n).length > 1 || this.watched().length > 0;
+    }
+    /** the frames taken within the slot, but for those a clip plays over */
+    inSlot() {
+      const spans = this.watched();
+      return this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to && !spans.some((c) => c.from <= f.ts && f.ts < c.to));
+    }
+    /** the frame in force before the slot's first (from before it) */
+    prior() {
+      return this.frames.filter((f) => f.ts < this.slot.from).pop() ?? null;
+    }
+    /** how many frames the slot holds: more than it has when the source thinned
+     * them (each kept frame's count) */
+    total() {
+      return this.inSlot().reduce((a, f) => a + (f.count && f.count > 1 ? f.count : 1), 0);
+    }
+    /** the slot's frames, at most n of them, evenly through it */
+    shown(n) {
+      const fs = this.inSlot();
+      if (fs.length <= n) {
+        return fs;
+      }
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        out.push(fs[Math.floor(i * fs.length / n)]);
+      }
+      return out;
+    }
+    /** the stretches without a frame, within the slot (but where a clip plays
+     * over them) */
+    gaps() {
+      const spans = this.watched();
+      const out = [];
+      for (const iv of this.stretches()) {
+        if (!isGap(iv.kind) || iv.to <= this.slot.from || iv.from >= this.slot.to) {
+          continue;
+        }
+        let pieces = [[iv.from, iv.to]];
+        for (const c of spans) {
+          pieces = pieces.flatMap(([a, b]) => c.to <= a || c.from >= b ? [[a, b]] : [...c.from > a ? [[a, c.from]] : [], ...c.to < b ? [[c.to, b]] : []]);
+        }
+        for (const [a, b] of pieces) {
+          out.push({ ...iv, from: a, to: b });
+        }
+      }
+      return out;
+    }
+    /** the stops: each of the n frames shown, the start of each gap, and the
+     * start of each watched clip's part; sampled, a share of n through each
+     * stretch only a clip covers (the video's own frames) */
+    stops(n) {
+      const out = new Set(this.shown(n).map((f) => f.ts));
+      for (const g of this.gaps()) {
+        out.add(Math.max(g.from, this.slot.from));
+      }
+      for (const c of this.watched()) {
+        out.add(c.from);
+      }
+      if (this.videoRate() === null) {
+        const { from, to } = this.slot;
+        for (const iv of this.stretches()) {
+          if (iv.kind !== "clip" || iv.to <= from || iv.from >= to) {
+            continue;
+          }
+          const a = Math.max(iv.from, from), b = Math.min(iv.to, to);
+          const k = Math.max(1, Math.round(n * (b - a) / (to - from)));
+          for (let i = 0; i < k; i++) {
+            out.add(a + (b - a) * i / k);
+          }
+        }
+      }
+      return [...out].sort((a, z) => a - z);
+    }
+    /** what's in force at t */
+    at(t) {
+      const j = frameIndexAt(this.frames, t);
+      const frame = j >= 0 ? this.frames[j] : null;
+      const span = this.clipAt(t);
+      if (span) {
+        return { frame, interval: null, kind: "clip", gap: false, span };
+      }
+      const interval = this.stretches().find((x) => x.from <= t && t < x.to) || null;
+      if (interval?.kind === "clip") {
+        const c = this.clipSpans().find((x) => x.from <= t && t < x.to);
+        if (c) {
+          return { frame, interval, kind: "clip", gap: false, span: c };
+        }
+      }
+      const kind = interval ? interval.kind : frame ? "frame" : "nodata";
+      return { frame, interval, kind, gap: isGap(kind) };
+    }
+    /** the stop `dir` on from t (null at either end) */
+    step(t, dir, n) {
+      const st = this.stops(n);
+      const i = st.findIndex((x) => x > t);
+      const cur = i < 0 ? st.length - 1 : i - 1;
+      return st[dir > 0 ? cur + 1 : cur - 1] ?? null;
+    }
+    /** the next stop from t, round and round (null with fewer than two,
+     * unless the one is a clip: it plays again) */
+    cycle(t, n) {
+      const st = this.stops(n);
+      if (st.length < 2) {
+        return st.length && this.watched().length ? st[0] : null;
+      }
+      const i = st.findIndex((x) => x > t);
+      return st[i < 0 ? 0 : i];
+    }
+  };
+
   // src/vt/model/intervals.ts
   var AUTO_HOLD_FACTOR = 3;
   var AUTO_HOLD_FALLBACK = 36e5;
@@ -664,6 +1001,28 @@ var VTCore = (() => {
   // src/vt/model/slots.ts
   var LOOKBACK_STEPS = 100;
   var LOOKBACK_UNPROMISED = 36e5;
+  function clipGrid(clips, ratio, stillBase, stillStep, activeSpan, budgetSlots) {
+    if (ratio === null || !(ratio > 0)) {
+      return null;
+    }
+    const timed = clips.filter((c) => c.fps && c.fps > 0 && c.to > c.from).sort((a, z) => a.to - a.from - (z.to - z.from));
+    if (!timed.length) {
+      return null;
+    }
+    const mid = timed[Math.floor(timed.length / 2)];
+    const len = mid.to - mid.from;
+    if (len < 1e3 || len >= stillBase) {
+      return null;
+    }
+    if (stillBase * ratio * mid.fps < MIN_FRAMES_PER_STILL) {
+      return null;
+    }
+    const step = len * Math.max(1, Math.ceil(activeSpan / len / Math.max(4, budgetSlots)));
+    if (step >= stillStep) {
+      return null;
+    }
+    return { step, offset: ((mid.from + step / 2) % step + step) % step };
+  }
   async function buildSourceModel(decl, P, backend, budgetSlots, opts = {}) {
     const expected = opts.expected && opts.expected > 0 ? opts.expected : void 0;
     const eras = erasFor(expected ? { ...decl, cadence: expected, history: (decl.history || []).filter((h) => h.paused !== void 0 || !h.cadence) } : decl, P);
@@ -677,6 +1036,8 @@ var VTCore = (() => {
     const maxCadence = Math.max(...eras.map((e) => e.cadence));
     const wanted = promised ? 1.5 * maxCadence + step : typeof hold === "number" ? hold : LOOKBACK_UNPROMISED;
     const lookback = Math.min(wanted, LOOKBACK_STEPS * step);
+    const gridFor = (clips, ratio) => clipGrid(clips, ratio, base, step, activeSpan, budgetSlots);
+    let lastNow = opts.now ?? Date.now();
     const now0 = opts.now ?? Date.now();
     const fetched = backend.allFrames ? await backend.allFrames(decl.site, decl.id, P.from - lookback, Math.min(P.to, now0)) : await backend.frames(decl.site, decl.id, P.from - lookback, Math.min(P.to, now0), step);
     const clips0 = backend.clips ? await backend.clips(decl.site, decl.id, P.from - lookback, Math.min(P.to, now0)) : [];
@@ -718,8 +1079,22 @@ var VTCore = (() => {
       slots: [],
       drops: [],
       lastActive: null,
+      clipGrid: null,
+      videoRatio: opts.videoRatio && opts.videoRatio > 0 ? opts.videoRatio : null,
       slotAt: () => null,
       intervalAt: () => null,
+      setVideoRatio(ratio) {
+        if (!(ratio > 0) || ratio === model.videoRatio) {
+          return false;
+        }
+        const before = model.clipGrid;
+        model.videoRatio = ratio;
+        if (gridFor(model.clips, ratio)?.step === before?.step) {
+          return false;
+        }
+        model.refresh([], lastNow);
+        return true;
+      },
       // frames for a span (the player's), judged at the interval they were
       // asked for at: the span's own (0: every frame), else the panel's
       intervalsFor: (frames, window2, now, sample2, clips) => buildIntervals({
@@ -734,6 +1109,7 @@ var VTCore = (() => {
         clips: clips ?? model.clips
       }).intervals,
       refresh(fresh, now, clips) {
+        lastNow = now;
         if (clips) {
           const byFrom = new Map(model.clips.map((c) => [c.from, c]));
           for (const c of clips) {
@@ -760,7 +1136,18 @@ var VTCore = (() => {
           sample: opts.sample,
           clips: model.clips
         });
-        const { slots, drops } = sample(built, step, (t) => promiseAt(t) ?? base);
+        const grid = gridFor(model.clips, model.videoRatio);
+        model.clipGrid = grid;
+        const videoAt = grid ? (t) => {
+          let c = null;
+          for (const x of model.clips) {
+            if (x.from <= t && t < x.to) {
+              c = x;
+            }
+          }
+          return c;
+        } : void 0;
+        const { slots, drops } = sample(built, grid?.step ?? step, (t) => promiseAt(t) ?? base, grid?.offset ?? 0, videoAt);
         model.intervals = built.intervals;
         model.intervalAt = built.at;
         model.slots = slots;
@@ -772,7 +1159,7 @@ var VTCore = (() => {
     model.refresh(fetched, now0, clips0);
     return model;
   }
-  function sample(built, step, cadenceAt) {
+  function sample(built, step, cadenceAt, offset = 0, videoAt) {
     const ivs = built.intervals;
     const frames = built.frames;
     const slots = [];
@@ -805,7 +1192,7 @@ var VTCore = (() => {
       }
       const a = iv.from, b = ivs[j - 1].to;
       const ticks = [];
-      for (let t = Math.ceil(a / step) * step; t <= b; t += step) {
+      for (let t = Math.ceil((a - offset) / step) * step + offset; t <= b; t += step) {
         ticks.push(t);
       }
       if (!ticks.length) {
@@ -820,13 +1207,14 @@ var VTCore = (() => {
         }
         let count = 0, best = null;
         const last = k === ticks.length - 1;
-        for (let m = fi; m < frames.length && (frames[m].ts < x1 || last && frames[m].ts === x1); m++) {
+        for (let m = fi; m < frames.length && (frames[m].ts < x1 || last && (!videoAt || t === b) && frames[m].ts === x1); m++) {
           count += frames[m].count && frames[m].count > 1 ? frames[m].count : 1;
           if (!best || Math.abs(frames[m].ts - t) < Math.abs(best.ts - t)) {
             best = frames[m];
           }
         }
-        const at = best ? null : built.at(last ? b - 1 : Math.min(t, b - 1));
+        const video = !best && videoAt ? videoAt(Math.min(t, b - 1)) : null;
+        const at = best || video ? null : built.at(last ? b - 1 : Math.min(t, b - 1));
         const sl = {
           ts: t,
           x0,
@@ -842,6 +1230,9 @@ var VTCore = (() => {
         }
         if (!best && at && at.kind === "clip") {
           sl.clip = at.clip;
+        }
+        if (video) {
+          sl.clip = video;
         }
         slots.push(sl);
       }
@@ -1724,6 +2115,163 @@ var VTCore = (() => {
     return Number.isFinite(w) && w > 0 ? Math.max(FRAME_WIDTH_MIN, Math.min(FRAME_WIDTH_MAX, Math.round(w))) : FRAME_WIDTH;
   }
 
+  // src/vt/ui/media.ts
+  function makeVideo(muted, preload) {
+    const v = document.createElement("video");
+    v.muted = muted;
+    v.playsInline = true;
+    if (preload !== void 0) {
+      v.preload = preload;
+    }
+    return v;
+  }
+  function releaseVideo(v) {
+    if (!v.paused) {
+      v.pause();
+    }
+    v.removeAttribute("src");
+    try {
+      v.load();
+    } catch {
+    }
+  }
+  function loopClipSpan(v, span, rate, hooks = {}) {
+    const from = () => videoTime(span.clip, span.from, v.duration);
+    const to = () => videoTime(span.clip, span.to, v.duration);
+    const again = () => {
+      v.currentTime = from();
+      v.playbackRate = rate;
+      playVideo(v).catch(() => {
+      });
+    };
+    v.onloadedmetadata = () => {
+      hooks.metadata?.(v);
+      again();
+    };
+    v.ontimeupdate = () => {
+      hooks.time?.(clipTime(span.clip, v.currentTime, v.duration));
+      if (v.currentTime >= to() - 0.05) {
+        again();
+      }
+    };
+    v.onended = again;
+    v.src = span.clip.url;
+    return () => {
+      v.onloadedmetadata = v.ontimeupdate = v.onended = null;
+    };
+  }
+  function loadImage(url, onload) {
+    const p = new Image();
+    p.referrerPolicy = "no-referrer";
+    if (onload) {
+      p.onload = onload;
+    }
+    p.src = url;
+    return p;
+  }
+  function preloadAfter(frames, t, n = 3) {
+    const j = Math.max(0, frames.findIndex((f) => f.ts > t));
+    for (let k = 0; k < n && frames.length; k++) {
+      loadImage(frames[(j + k) % frames.length].url);
+    }
+  }
+
+  // src/vt/ui/clipLength.ts
+  var PROBE_MS = 4e3;
+  var REMEMBER_MAX = 500;
+  var Recent = class {
+    constructor() {
+      this.m = /* @__PURE__ */ new Map();
+    }
+    get(k) {
+      const v = this.m.get(k);
+      if (v !== void 0) {
+        this.m.delete(k);
+        this.m.set(k, v);
+      }
+      return v;
+    }
+    set(k, v) {
+      this.m.delete(k);
+      this.m.set(k, v);
+      if (this.m.size > REMEMBER_MAX) {
+        this.m.delete(this.m.keys().next().value);
+      }
+    }
+  };
+  var lengths = new Recent();
+  var ratios = new Recent();
+  function noteClipLength(url, seconds) {
+    if (Number.isFinite(seconds) && seconds > 0) {
+      lengths.set(url, seconds);
+    }
+  }
+  function clipLength(url) {
+    const known = lengths.get(url);
+    if (known) {
+      return Promise.resolve(known);
+    }
+    return new Promise((resolve2) => {
+      const v = makeVideo(true, "metadata");
+      let timer = null;
+      const done = (s) => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        } else {
+          return;
+        }
+        v.onloadedmetadata = v.onerror = null;
+        releaseVideo(v);
+        resolve2(s);
+      };
+      v.onloadedmetadata = () => {
+        noteClipLength(url, v.duration);
+        done(lengths.get(url) ?? null);
+      };
+      v.onerror = () => done(null);
+      timer = setTimeout(() => done(null), PROBE_MS);
+      v.src = url;
+    });
+  }
+  async function measureReel(reel, key) {
+    if (reel.ratio !== null || !reel.clips.length) {
+      return false;
+    }
+    const known = key ? ratios.get(key) : void 0;
+    if (known) {
+      reel.ratio = known;
+      return true;
+    }
+    const c = reel.clips[0];
+    const s = await clipLength(c.url);
+    if (!s || reel.ratio !== null) {
+      return false;
+    }
+    const r = s / Math.max(1, c.to - c.from);
+    if (key) {
+      ratios.set(key, r);
+    }
+    reel.ratio = r;
+    return true;
+  }
+  function knownRatio(key) {
+    return ratios.get(key) ?? null;
+  }
+  async function hostRatio(key, clip) {
+    const known = ratios.get(key);
+    if (known) {
+      return known;
+    }
+    const s = await clipLength(clip.url);
+    if (!s) {
+      return null;
+    }
+    const r = s / Math.max(1, clip.to - clip.from);
+    ratios.set(key, r);
+    return r;
+  }
+
   // src/vt/model/pool.ts
   var MODEL_CONCURRENCY = 6;
   function limited(items, limit, fn) {
@@ -2070,484 +2618,6 @@ var VTCore = (() => {
         w.forEach((r) => r());
       }
     };
-  }
-
-  // src/vt/model/playhead.ts
-  function frameIndexAt(frames, t) {
-    let lo = 0, hi = frames.length - 1, out = -1;
-    while (lo <= hi) {
-      const mid = lo + hi >> 1;
-      if (frames[mid].ts <= t) {
-        out = mid;
-        lo = mid + 1;
-      } else {
-        hi = mid - 1;
-      }
-    }
-    return out;
-  }
-
-  // src/vt/model/reel.ts
-  function videoTime(clip, t, duration) {
-    const f = (t - clip.from) / Math.max(1, clip.to - clip.from);
-    return Math.max(0, Math.min(1, f)) * duration;
-  }
-  function playVideo(v) {
-    try {
-      return Promise.resolve(v.play());
-    } catch (e) {
-      return Promise.reject(e);
-    }
-  }
-  function clipTime(clip, seconds, duration) {
-    const f = duration > 0 ? seconds / duration : 0;
-    return clip.from + Math.max(0, Math.min(1, f)) * (clip.to - clip.from);
-  }
-  var PLAY_TARGET_S = 10;
-  var MAX_RATE = 16;
-  var MIN_FRAMES_PER_STILL = 2;
-  var isGap = (k) => k === "dropped" || k === "nodata" || k === "paused";
-  var Reel = class {
-    /** `seed`: a frame to show until the reel loads (the one clicked); it's
-     * not kept once the slot's own frames arrive */
-    constructor(src, slot, seed) {
-      this.src = src;
-      this.slot = slot;
-      /** the slot's frames, and the one in force at its start */
-      this.frames = [];
-      /** the stretches over the slot */
-      this.intervals = [];
-      /** the video clips over the slot */
-      this.clips = [];
-      /** seconds of video per ms of the time a clip covers (a host's clips are
-       * alike: a timelapse's few, real time's a thousandth), once a clip's
-       * length is known; null until then */
-      this.ratio = null;
-      /** the most items the view can tell apart (the player's ticks): video is
-       * played only when every clip in the slot is one of them */
-      this.capacity = Infinity;
-      /** a video session: the viewer chose to watch the slot's video, however
-       * long (the player's "Play video from here"); its clips play over the
-       * stills, at real time, while they all fit the view */
-      this.session = false;
-      this.seq = 0;
-      if (seed) {
-        this.frames = [seed];
-      }
-    }
-    /** Fetches the slot: at most `points` frames over it and the slot before
-     * (for the frame in force at its start), judged at the interval they were
-     * asked for at. False when another load started meanwhile. */
-    async load(points) {
-      const seq = ++this.seq;
-      const { from, to } = this.slot;
-      let got = [];
-      let clips = [];
-      let sample2;
-      try {
-        if (this.src.clips) {
-          clips = await this.src.clips(from, to);
-        }
-        if (this.src.detail) {
-          const n = Math.max(2, Math.floor(points));
-          const all = await this.src.detail(from - this.src.step, to, n);
-          sample2 = Math.ceil((to - from + this.src.step) / n);
-          got = [...all.filter((f) => f.ts < from).slice(-1), ...all.filter((f) => f.ts >= from)];
-        } else {
-          const before = (await this.src.fetch(from - this.src.step * 2, from)).filter((f) => f.ts < from);
-          got = [...before.slice(-1), ...await this.src.fetch(from, to)];
-        }
-      } catch (e) {
-        console.warn("[visual-timeline] fetching a slot's frames failed:", e);
-      }
-      if (seq !== this.seq) {
-        return false;
-      }
-      const byTs = /* @__PURE__ */ new Map();
-      for (const f of got) {
-        byTs.set(f.ts, f);
-      }
-      if (!byTs.size) {
-        for (const f of this.frames) {
-          byTs.set(f.ts, f);
-        }
-      }
-      this.frames = [...byTs.values()].sort((a, z) => a.ts - z.ts);
-      this.clips = clips.filter((c) => c.to > from && c.from < to).sort((a, z) => a.from - z.from);
-      this.intervals = this.src.intervals(this.frames, { from, to }, sample2, this.clips);
-      return true;
-    }
-    /** the clips' parts of the slot that add frames to its stills
-     * (addsFrames), in order, not overlapping (where two overlap, the later
-     * one from its start) */
-    clipSpans() {
-      return this.allSpans().filter((c) => this.addsFrames(c));
-    }
-    /** every clip's part of the slot, whether it adds frames or not */
-    allSpans() {
-      const out = [];
-      const { from, to } = this.slot;
-      this.clips.forEach((c, i) => {
-        const next = this.clips[i + 1];
-        const a = Math.max(c.from, from), b = Math.min(c.to, to, next ? Math.max(next.from, from) : Infinity);
-        if (b > a) {
-          out.push({ clip: c, from: a, to: b });
-        }
-      });
-      return out;
-    }
-    /** whether a clip's part adds frames to the host's stills: its frames
-     * (its length times its frame rate) are at least MIN_FRAMES_PER_STILL per
-     * still over the same stretch, from the still in force at its start (or
-     * the clip's start, if later) to its end. Over no stills, it does. Over
-     * stills, a clip with no frame rate never does, and one whose length
-     * (ratio) is unknown doesn't yet: the stills show until it's known. */
-    addsFrames(c) {
-      let stills = 0;
-      let from = c.from;
-      for (const f of this.frames) {
-        if (f.ts >= c.to) {
-          break;
-        }
-        if (f.ts > c.from) {
-          stills += f.count && f.count > 1 ? f.count : 1;
-        } else {
-          stills = 1;
-          from = Math.max(c.clip.from, f.ts);
-        }
-      }
-      if (!stills) {
-        return true;
-      }
-      const fps = c.clip.fps;
-      if (!fps || !(fps > 0) || this.ratio === null) {
-        return false;
-      }
-      return (c.to - from) * this.ratio * fps >= MIN_FRAMES_PER_STILL * stills;
-    }
-    /** the stretches over the slot, but a clip that adds no frames is no
-     * clip: what it covered is no data again */
-    stretches() {
-      if (!this.intervals.some((iv) => iv.kind === "clip")) {
-        return this.intervals;
-      }
-      const used = new Set(this.clipSpans().map((c) => c.clip));
-      return this.intervals.map((iv) => {
-        if (iv.kind !== "clip" || iv.clip && used.has(iv.clip)) {
-          return iv;
-        }
-        const { clip: _clip, ...rest } = iv;
-        return { ...rest, kind: "nodata" };
-      });
-    }
-    /** how much video the slot holds (s), once a clip's length is known */
-    videoSeconds() {
-      if (this.ratio === null) {
-        return null;
-      }
-      return this.clipSpans().reduce((a, c) => a + (c.to - c.from) * this.ratio, 0);
-    }
-    /** how fast the slot's video plays to be watched in PLAY_TARGET_S: 1, or
-     * faster, up to MAX_RATE; null when it's longer than that, or holds more
-     * clips than the view can show (zoomed out: the slot is sampled, as
-     * frames are; leaving clips out would break the video's flow). Its length
-     * unknown yet, 1. */
-    videoRate() {
-      if (!this.fits()) {
-        return null;
-      }
-      const v = this.videoSeconds();
-      if (this.session && v !== null && v > PLAY_TARGET_S * MAX_RATE) {
-        return 1;
-      }
-      if (v === null || v <= PLAY_TARGET_S) {
-        return 1;
-      }
-      return v <= PLAY_TARGET_S * MAX_RATE ? v / PLAY_TARGET_S : null;
-    }
-    /** every clip in the slot is one the view can show: none is left out */
-    fits() {
-      return this.clipSpans().length <= this.capacity;
-    }
-    /** the slot's video fits the view but is too long to watch in a few
-     * seconds: it plays only in a video session */
-    long() {
-      return !this.session && this.clipSpans().length > 0 && this.fits() && this.videoRate() === null;
-    }
-    /** the clips' parts that play over the stills: all, while the slot's
-     * video is short enough to watch; none when it's sampled */
-    watched() {
-      return this.videoRate() === null ? [] : this.clipSpans();
-    }
-    /** the slot's pictures, at most n, evenly through it: every still taken
-     * within it, those a clip plays over too (the player's thumbnails, with
-     * the clips drawn over them where they fall) */
-    pictures(n) {
-      const fs = this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to);
-      if (fs.length <= n) {
-        return fs;
-      }
-      const out = [];
-      for (let i = 0; i < n; i++) {
-        out.push(fs[Math.floor(i * fs.length / n)]);
-      }
-      return out;
-    }
-    /** the watched clip's part of the slot in force at t, if any */
-    clipAt(t) {
-      return this.watched().find((c) => c.from <= t && t < c.to) ?? null;
-    }
-    /** what plays: more than one stop, or a clip */
-    playable(n) {
-      return this.stops(n).length > 1 || this.watched().length > 0;
-    }
-    /** the frames taken within the slot, but for those a clip plays over */
-    inSlot() {
-      const spans = this.watched();
-      return this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to && !spans.some((c) => c.from <= f.ts && f.ts < c.to));
-    }
-    /** the frame in force before the slot's first (from before it) */
-    prior() {
-      return this.frames.filter((f) => f.ts < this.slot.from).pop() ?? null;
-    }
-    /** how many frames the slot holds: more than it has when the source thinned
-     * them (each kept frame's count) */
-    total() {
-      return this.inSlot().reduce((a, f) => a + (f.count && f.count > 1 ? f.count : 1), 0);
-    }
-    /** the slot's frames, at most n of them, evenly through it */
-    shown(n) {
-      const fs = this.inSlot();
-      if (fs.length <= n) {
-        return fs;
-      }
-      const out = [];
-      for (let i = 0; i < n; i++) {
-        out.push(fs[Math.floor(i * fs.length / n)]);
-      }
-      return out;
-    }
-    /** the stretches without a frame, within the slot (but where a clip plays
-     * over them) */
-    gaps() {
-      const spans = this.watched();
-      const out = [];
-      for (const iv of this.stretches()) {
-        if (!isGap(iv.kind) || iv.to <= this.slot.from || iv.from >= this.slot.to) {
-          continue;
-        }
-        let pieces = [[iv.from, iv.to]];
-        for (const c of spans) {
-          pieces = pieces.flatMap(([a, b]) => c.to <= a || c.from >= b ? [[a, b]] : [...c.from > a ? [[a, c.from]] : [], ...c.to < b ? [[c.to, b]] : []]);
-        }
-        for (const [a, b] of pieces) {
-          out.push({ ...iv, from: a, to: b });
-        }
-      }
-      return out;
-    }
-    /** the stops: each of the n frames shown, the start of each gap, and the
-     * start of each watched clip's part; sampled, a share of n through each
-     * stretch only a clip covers (the video's own frames) */
-    stops(n) {
-      const out = new Set(this.shown(n).map((f) => f.ts));
-      for (const g of this.gaps()) {
-        out.add(Math.max(g.from, this.slot.from));
-      }
-      for (const c of this.watched()) {
-        out.add(c.from);
-      }
-      if (this.videoRate() === null) {
-        const { from, to } = this.slot;
-        for (const iv of this.stretches()) {
-          if (iv.kind !== "clip" || iv.to <= from || iv.from >= to) {
-            continue;
-          }
-          const a = Math.max(iv.from, from), b = Math.min(iv.to, to);
-          const k = Math.max(1, Math.round(n * (b - a) / (to - from)));
-          for (let i = 0; i < k; i++) {
-            out.add(a + (b - a) * i / k);
-          }
-        }
-      }
-      return [...out].sort((a, z) => a - z);
-    }
-    /** what's in force at t */
-    at(t) {
-      const j = frameIndexAt(this.frames, t);
-      const frame = j >= 0 ? this.frames[j] : null;
-      const span = this.clipAt(t);
-      if (span) {
-        return { frame, interval: null, kind: "clip", gap: false, span };
-      }
-      const interval = this.stretches().find((x) => x.from <= t && t < x.to) || null;
-      if (interval?.kind === "clip") {
-        const c = this.clipSpans().find((x) => x.from <= t && t < x.to);
-        if (c) {
-          return { frame, interval, kind: "clip", gap: false, span: c };
-        }
-      }
-      const kind = interval ? interval.kind : frame ? "frame" : "nodata";
-      return { frame, interval, kind, gap: isGap(kind) };
-    }
-    /** the stop `dir` on from t (null at either end) */
-    step(t, dir, n) {
-      const st = this.stops(n);
-      const i = st.findIndex((x) => x > t);
-      const cur = i < 0 ? st.length - 1 : i - 1;
-      return st[dir > 0 ? cur + 1 : cur - 1] ?? null;
-    }
-    /** the next stop from t, round and round (null with fewer than two,
-     * unless the one is a clip: it plays again) */
-    cycle(t, n) {
-      const st = this.stops(n);
-      if (st.length < 2) {
-        return st.length && this.watched().length ? st[0] : null;
-      }
-      const i = st.findIndex((x) => x > t);
-      return st[i < 0 ? 0 : i];
-    }
-  };
-
-  // src/vt/ui/media.ts
-  function makeVideo(muted, preload) {
-    const v = document.createElement("video");
-    v.muted = muted;
-    v.playsInline = true;
-    if (preload !== void 0) {
-      v.preload = preload;
-    }
-    return v;
-  }
-  function releaseVideo(v) {
-    if (!v.paused) {
-      v.pause();
-    }
-    v.removeAttribute("src");
-    try {
-      v.load();
-    } catch {
-    }
-  }
-  function loopClipSpan(v, span, rate, hooks = {}) {
-    const from = () => videoTime(span.clip, span.from, v.duration);
-    const to = () => videoTime(span.clip, span.to, v.duration);
-    const again = () => {
-      v.currentTime = from();
-      v.playbackRate = rate;
-      playVideo(v).catch(() => {
-      });
-    };
-    v.onloadedmetadata = () => {
-      hooks.metadata?.(v);
-      again();
-    };
-    v.ontimeupdate = () => {
-      hooks.time?.(clipTime(span.clip, v.currentTime, v.duration));
-      if (v.currentTime >= to() - 0.05) {
-        again();
-      }
-    };
-    v.onended = again;
-    v.src = span.clip.url;
-    return () => {
-      v.onloadedmetadata = v.ontimeupdate = v.onended = null;
-    };
-  }
-  function loadImage(url, onload) {
-    const p = new Image();
-    p.referrerPolicy = "no-referrer";
-    if (onload) {
-      p.onload = onload;
-    }
-    p.src = url;
-    return p;
-  }
-  function preloadAfter(frames, t, n = 3) {
-    const j = Math.max(0, frames.findIndex((f) => f.ts > t));
-    for (let k = 0; k < n && frames.length; k++) {
-      loadImage(frames[(j + k) % frames.length].url);
-    }
-  }
-
-  // src/vt/ui/clipLength.ts
-  var PROBE_MS = 4e3;
-  var REMEMBER_MAX = 500;
-  var Recent = class {
-    constructor() {
-      this.m = /* @__PURE__ */ new Map();
-    }
-    get(k) {
-      const v = this.m.get(k);
-      if (v !== void 0) {
-        this.m.delete(k);
-        this.m.set(k, v);
-      }
-      return v;
-    }
-    set(k, v) {
-      this.m.delete(k);
-      this.m.set(k, v);
-      if (this.m.size > REMEMBER_MAX) {
-        this.m.delete(this.m.keys().next().value);
-      }
-    }
-  };
-  var lengths = new Recent();
-  var ratios = new Recent();
-  function noteClipLength(url, seconds) {
-    if (Number.isFinite(seconds) && seconds > 0) {
-      lengths.set(url, seconds);
-    }
-  }
-  function clipLength(url) {
-    const known = lengths.get(url);
-    if (known) {
-      return Promise.resolve(known);
-    }
-    return new Promise((resolve2) => {
-      const v = makeVideo(true, "metadata");
-      let timer = null;
-      const done = (s) => {
-        if (timer) {
-          clearTimeout(timer);
-          timer = null;
-        } else {
-          return;
-        }
-        v.onloadedmetadata = v.onerror = null;
-        releaseVideo(v);
-        resolve2(s);
-      };
-      v.onloadedmetadata = () => {
-        noteClipLength(url, v.duration);
-        done(lengths.get(url) ?? null);
-      };
-      v.onerror = () => done(null);
-      timer = setTimeout(() => done(null), PROBE_MS);
-      v.src = url;
-    });
-  }
-  async function measureReel(reel, key) {
-    if (reel.ratio !== null || !reel.clips.length) {
-      return false;
-    }
-    const known = key ? ratios.get(key) : void 0;
-    if (known) {
-      reel.ratio = known;
-      return true;
-    }
-    const c = reel.clips[0];
-    const s = await clipLength(c.url);
-    if (!s || reel.ratio !== null) {
-      return false;
-    }
-    const r = s / Math.max(1, c.to - c.from);
-    if (key) {
-      ratios.set(key, r);
-    }
-    reel.ratio = r;
-    return true;
   }
 
   // src/vt/ui/playerPrefs.ts
@@ -4286,6 +4356,22 @@ var VTCore = (() => {
     const strip = card.querySelector(".strip");
     renderStrip(s, model, strip, host, tt);
     dressStrip(model);
+    const timed = model.videoRatio === null ? model.clips.find((c) => c.fps && c.fps > 0) : void 0;
+    if (timed) {
+      void hostRatio(decl.site + "/" + decl.id, timed).then((r) => {
+        if (!r || s.destroyed || !model.setVideoRatio(r)) {
+          return;
+        }
+        renderStrip(s, model, strip, host, tt);
+        if (strip.clientWidth > 0) {
+          dressStrip(model);
+        }
+        if (rec) {
+          rec.shown = null;
+          setCursor(s, s.cursorT, null, true);
+        }
+      });
+    }
     let rec = null;
     const source = playerContext(s.backend, s.cfg, s.P, decl, model, tt, () => {
     });
@@ -4715,7 +4801,7 @@ var VTCore = (() => {
         await revealWrapper(root, wrap);
         return;
       }
-      const models = limited(s.hosts, MODEL_CONCURRENCY, (k) => s.destroyed ? Promise.resolve(null) : buildSourceModel(k, P, backend, pxBudget, { hold: s.cfg.hold, expected: s.cfg.expectedCadence, sample: s.cfg.sampleInterval }).catch((e) => {
+      const models = limited(s.hosts, MODEL_CONCURRENCY, (k) => s.destroyed ? Promise.resolve(null) : buildSourceModel(k, P, backend, pxBudget, { hold: s.cfg.hold, expected: s.cfg.expectedCadence, sample: s.cfg.sampleInterval, videoRatio: knownRatio(k.site + "/" + k.id) ?? void 0 }).catch((e) => {
         console.warn("[visual-timeline] model build failed for " + k.id + ":", e);
         return null;
       }));

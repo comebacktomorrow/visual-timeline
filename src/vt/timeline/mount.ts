@@ -1,4 +1,5 @@
 import { frameWidthOf } from '../ui/frameWidth';
+import { knownRatio } from '../ui/clipLength';
 import { resolveTimeZone } from '../time/zones';
 import { wireFilters } from '../dom/html';
 import { buildSourceModel } from '../model/slots';
@@ -86,7 +87,7 @@ export function mountTimeline(root: HTMLElement, cfg: MountConfig): MountInstanc
     }
     // a few at a time; cards still go in declared order
     const models = limited(s.hosts, MODEL_CONCURRENCY, (k) =>
-      s.destroyed ? Promise.resolve(null) : buildSourceModel(k, P, backend, pxBudget, { hold: s.cfg.hold, expected: s.cfg.expectedCadence, sample: s.cfg.sampleInterval }).catch((e) => {
+      s.destroyed ? Promise.resolve(null) : buildSourceModel(k, P, backend, pxBudget, { hold: s.cfg.hold, expected: s.cfg.expectedCadence, sample: s.cfg.sampleInterval, videoRatio: knownRatio(k.site + '/' + k.id) ?? undefined }).catch((e) => {
         // one source's backend hiccup must not black out the whole panel;
         // the next refresh retries it
         console.warn('[visual-timeline] model build failed for ' + k.id + ':', e);

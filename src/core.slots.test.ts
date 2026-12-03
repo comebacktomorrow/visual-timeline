@@ -326,3 +326,61 @@ describe('buildSourceModel: video clips (M10c)', () => {
     expect(m.slots.every((sl: any) => sl.clip)).toBe(true);
   });
 });
+
+describe('buildSourceModel: clip-sized slots (a host whose video adds frames)', () => {
+  // the demo's camera: a still every 2 minutes, a clip of every minute at
+  // 25 fps, real time (a second of video per second: 0.001 s per ms)
+  const REAL_TIME = 0.001;
+  const clipsOver = (a: number, b: number, extra: Record<string, unknown> = { fps: 25 }) => {
+    const out = [];
+    for (let t = a; t < b; t += MIN) {out.push({ from: t, to: t + MIN, url: `clip/${t}.mp4`, ...extra });}
+    return out;
+  };
+  const camera = (extra?: Record<string, unknown>) => ({
+    ...backendWith(every(2 * MIN, T0 - 10 * MIN, T0 + 20 * MIN)),
+    clips: (_s: string, _i: string, from: number, to: number) =>
+      Promise.resolve(clipsOver(T0 - 10 * MIN, T0 + 20 * MIN, extra).filter((c) => c.to > from && c.from < to)),
+  });
+  const P = { from: T0 + 4 * MIN, to: T0 + 8 * MIN };
+  const minutes = (m: Model) => m.slots.map((sl) => [(sl.x0 - T0) / MIN, (sl.x0 + sl.span - T0) / MIN, sl.frame ? 'still ' + (sl.frame.ts - T0) / MIN : sl.clip ? 'clip ' + (sl.clip.from - T0) / MIN : slotClass(sl).trim()]);
+
+  test('zoomed in, each slot is one clip, and shows its own still or its clip', async () => {
+    now = T0 + 20 * MIN;
+    const m = await build(decl({ cadence: 2 * MIN }), P, camera(), 100, { videoRatio: REAL_TIME });
+    tiles(m, P);
+    // not a 2-minute slot showing the 6-minute still from 5 to 7
+    expect(minutes(m)).toEqual([[4, 5, 'still 4'], [5, 6, 'clip 5'], [6, 7, 'still 6'], [7, 8, 'clip 7']]);
+    expect(m.slotAt(T0 + 5.5 * MIN).clip.url).toBe(`clip/${T0 + 5 * MIN}.mp4`);
+  });
+
+  test('until the clips\' length is known, the stills\' grid; then clip-sized', async () => {
+    now = T0 + 20 * MIN;
+    const m = await build(decl({ cadence: 2 * MIN }), P, camera(), 100) as Model & { setVideoRatio(r: number): boolean; clipGrid: unknown };
+    expect(m.slots.every((sl) => sl.span >= MIN * 1.5 || sl.x0 === P.from || sl.x0 + sl.span === P.to)).toBe(true);
+    expect(m.clipGrid).toBeNull();
+    expect(m.setVideoRatio(REAL_TIME)).toBe(true);
+    expect(m.slots).toHaveLength(4);
+    expect(m.setVideoRatio(REAL_TIME)).toBe(false);
+  });
+
+  test('video that adds no frames (a timelapse, a frame per still): the stills\' grid', async () => {
+    now = T0 + 20 * MIN;
+    // a minute in 0.02 s at 25 fps: a frame every 2 minutes, one per still
+    const m = await build(decl({ cadence: 2 * MIN }), P, camera(), 100, { videoRatio: 0.02 / 60e3 });
+    expect(m.slots.map((sl) => sl.ts - T0)).toEqual([4 * MIN, 6 * MIN, 8 * MIN]);
+  });
+
+  test('clips with no frame rate: the stills\' grid', async () => {
+    now = T0 + 20 * MIN;
+    const m = await build(decl({ cadence: 2 * MIN }), P, camera({}), 100, { videoRatio: REAL_TIME });
+    expect(m.slots).toHaveLength(3);
+  });
+
+  test('zoomed out past the stills\' cadence: the stills\' grid, as before', async () => {
+    now = T0 + 20 * MIN;
+    const wide = { from: T0 - 10 * MIN, to: T0 + 20 * MIN };
+    const m = await build(decl({ cadence: 2 * MIN }), wide, camera(), 5, { videoRatio: REAL_TIME });
+    expect(m.slots.every((sl) => !sl.clip)).toBe(true);
+    expect(m.slots[1].span).toBeGreaterThanOrEqual(4 * MIN);
+  });
+});
