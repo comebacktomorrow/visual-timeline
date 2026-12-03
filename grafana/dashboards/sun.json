@@ -245,14 +245,14 @@
       "type": "text",
       "title": "",
       "gridPos": {
-        "h": 3,
+        "h": 4,
         "w": 24,
         "x": 0,
         "y": 21
       },
       "options": {
         "mode": "markdown",
-        "content": "Images: **Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.** X-ray flux and flares: **NOAA Space Weather Prediction Center** (GOES, public domain). Channels: 0171 (the corona, 171 Å), 0304 (the chromosphere, 304 Å), 0193 (the corona, 193 Å), HMIIC (the visible surface). A flare's class is the peak of the 0.1–0.8 nm flux: C from 1 µW/m², M from 10 µW/m², X from 100 µW/m² (the yellow, orange and red lines)."
+        "content": "Images: **Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.** X-ray flux and flares: **NOAA Space Weather Prediction Center** (GOES, public domain). Channels: 0171 (the corona, 171 Å), 0304 (the chromosphere, 304 Å), 0193 (the corona, 193 Å), HMIIC (the visible surface). A flare's class is the peak of the 0.1–0.8 nm flux: C from 1 µW/m², M from 10 µW/m², X from 100 µW/m² (the yellow, orange and red lines). **Not optimised:** the frames load straight from NASA's folders into your browser, with nothing in between to resize or cache them; 24 hours is about 520 frames (26 MB), and a day's movie, where NASA has published one, another 13 MB."
       }
     }
   ]

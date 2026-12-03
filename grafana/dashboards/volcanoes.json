@@ -5,7 +5,7 @@
   "editable": true,
   "graphTooltip": 1,
   "time": {
-    "from": "now-24h",
+    "from": "now-3h",
     "to": "now"
   },
   "refresh": "15m",
@@ -653,14 +653,14 @@
       "type": "text",
       "title": "",
       "gridPos": {
-        "h": 3,
+        "h": 4,
         "w": 24,
         "x": 0,
         "y": 27
       },
       "options": {
         "mode": "markdown",
-        "content": "Images: **U.S. Geological Survey** Volcano Hazards Program (public domain): the Hawaiian, Cascades, Alaska and Yellowstone volcano observatories' webcams, from the [AshCam](https://volcview.wr.usgs.gov/ashcam-gui/) API. Each camera keeps its own pace, from every 2 minutes (Kīlauea's vent) to hourly (Spurr). Night is the API's own flag; the Hawaii cameras don't set it."
+        "content": "Images: **U.S. Geological Survey** Volcano Hazards Program (public domain): the Hawaiian, Cascades, Alaska and Yellowstone volcano observatories' webcams, from the [AshCam](https://volcview.wr.usgs.gov/ashcam-gui/) API. Each camera keeps its own pace, from every 2 minutes (Kīlauea's vent) to hourly (Spurr). Night is the API's own flag; the Hawaii cameras don't set it. **Not optimised:** AshCam publishes only full-size images, and they load straight from USGS into your browser, with nothing in between to resize or cache them, so the dashboard opens on 3 hours (about 160 frames, 60 MB); 24 hours is about 180 MB."
       }
     }
   ]

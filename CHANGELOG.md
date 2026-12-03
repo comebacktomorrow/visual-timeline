@@ -31,8 +31,8 @@ submission. 2.0.0 follows with the same notes.
   daily Sun movies on the demo).
 - **Fewer assumptions about feeds:** irregular feeds, eras from a changing
   cadence, wide tables, and header chips you choose.
-- **Two live demo dashboards** on public data: USGS river cameras and NASA's
-  Sun.
+- **Three live demo dashboards** on public data: USGS river and volcano
+  cameras, and NASA's Sun.
 - **Breaking:** the data source's frames API mode is gone. Read the reference
   worker (or any frames API) through Infinity:
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md).
@@ -308,6 +308,12 @@ submission. 2.0.0 follows with the same notes.
   not through a gap or pause band.
 - New catalog screenshots, on the demo's real data: Rivers (dark theme)
   and The Sun (light theme).
+- The Volcanoes demo dashboard opens on 3 hours instead of 24: AshCam
+  publishes only full-size images, and a day of them is about 180 MB. The
+  public dashboards and the README say that none of their feeds is
+  optimised for the panel (no small images, no cache in between).
+- Docs: a host's site is optional, as it has been since frames could come
+  from any data source.
 - **Self-host:** the backend runs as the unprivileged `node` user. It
   starts as root only to hand the frames volume (one made by an earlier
   version holds root's files) and a copy of `.env` to it.
