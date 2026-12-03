@@ -250,11 +250,15 @@ export class Reel {
     return this.videoRate() === null ? [] : this.clipSpans();
   }
 
-  /** the picture for a clip's part: the first still within it; none when
-   * no still was taken in it (a still from before it would picture another
-   * clip's time) */
-  stillFor(c: ClipSpan): Frame | null {
-    return this.frames.find((f) => f.ts >= c.from && f.ts < c.to) ?? null;
+  /** the slot's pictures, at most n, evenly through it: every still taken
+   * within it, those a clip plays over too (the player's thumbnails, with
+   * the clips drawn over them where they fall) */
+  pictures(n: number): Frame[] {
+    const fs = this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to);
+    if (fs.length <= n) {return fs;}
+    const out: Frame[] = [];
+    for (let i = 0; i < n; i++) {out.push(fs[Math.floor((i * fs.length) / n)]);}
+    return out;
   }
 
   /** the watched clip's part of the slot in force at t, if any */

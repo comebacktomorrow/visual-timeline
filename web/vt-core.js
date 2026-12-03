@@ -1656,15 +1656,14 @@ var VTCore = (() => {
 .ktl-pop.player .lane.clip { background:var(--ktl-link); opacity:.45; }
 .ktl-pop.player .stage video.spare { display:none !important; }
 .ktl-pop.player .tick.clip-start { height:100%; width:2px; background:var(--ktl-link); opacity:.9; }
-.ktl-pop.player .thumb.clip { border-left:2px solid var(--ktl-link); }
-/* a clip with no still taken in it: a plain bar, not another time's picture */
-.ktl-pop.player .thumb.plain { background:var(--ktl-link); opacity:.35; }
+/* as pictures, each clip a region over the stills, at its own times: an
+ * edge where it starts and a bar along the bottom */
+.ktl-pop.player .clip-region { position:absolute; top:0; bottom:0; border-left:2px solid var(--ktl-link);
+  box-shadow:inset 0 -3px 0 var(--ktl-link); box-sizing:border-box; }
 /* video playing here: the clip the playhead is in lit, the rest dimmed */
-.ktl-pop.player .scrub.lit-clip .lane:not(.lit), .ktl-pop.player .scrub.lit-clip .thumb:not(.lit),
-.ktl-pop.player .scrub.lit-clip .tick { filter:brightness(.55); }
+.ktl-pop.player .shade { position:absolute; top:0; bottom:0; background:rgba(0,0,0,.45); pointer-events:none; }
 .ktl-pop.player .scrub.lit-clip .lane.clip.lit { opacity:.95; }
-.ktl-pop.player .scrub.lit-clip .thumb.plain.lit { opacity:.8; }
-.ktl-pop.player .scrub.lit-clip .thumb.lit { box-shadow:inset 0 0 0 2px var(--ktl-link); }
+.ktl-pop.player .clip-region.lit { box-shadow:inset 0 0 0 2px var(--ktl-link); }
 .ktl-pop.player.no-stills button[data-a="style-ticks"], .ktl-pop.player.no-stills button[data-a="style-thumbs"] { display:none; }
 /* video this scale can't show: a bubble over the picture, just above the
  * timeline; pressed, it zooms the dashboard to the slot as Zoom does */
@@ -2280,11 +2279,19 @@ var VTCore = (() => {
     watched() {
       return this.videoRate() === null ? [] : this.clipSpans();
     }
-    /** the picture for a clip's part: the first still within it; none when
-     * no still was taken in it (a still from before it would picture another
-     * clip's time) */
-    stillFor(c) {
-      return this.frames.find((f) => f.ts >= c.from && f.ts < c.to) ?? null;
+    /** the slot's pictures, at most n, evenly through it: every still taken
+     * within it, those a clip plays over too (the player's thumbnails, with
+     * the clips drawn over them where they fall) */
+    pictures(n) {
+      const fs = this.frames.filter((f) => f.ts >= this.slot.from && f.ts < this.slot.to);
+      if (fs.length <= n) {
+        return fs;
+      }
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        out.push(fs[Math.floor(i * fs.length / n)]);
+      }
+      return out;
     }
     /** the watched clip's part of the slot in force at t, if any */
     clipAt(t) {
@@ -2767,6 +2774,12 @@ var VTCore = (() => {
     const thumbs = scrub.querySelector(".thumbs");
     const ticks = scrub.querySelector(".ticks");
     const headEl = scrub.querySelector(".head");
+    const shades = [0, 1].map(() => {
+      const d = document.createElement("div");
+      d.className = "shade";
+      scrub.insertBefore(d, headEl);
+      return d;
+    });
     const width = () => scrub.clientWidth || 560;
     const slot = () => host.reel().slot;
     const span = () => Math.max(1, slot().to - slot().from);
@@ -2820,20 +2833,14 @@ var VTCore = (() => {
         head(lastT);
         return;
       }
-      const fs = reel.shown(Math.max(4, Math.floor(width() / THUMB_PX)));
-      const gaps = [...reel.gaps(), ...reel.watched()].sort((a, z) => a.from - z.from);
-      const cell = (f, from, to, prior2 = false, clip = false) => {
+      const fs = reel.pictures(Math.max(4, Math.floor(width() / THUMB_PX)));
+      const gaps = reel.gaps();
+      const cell = (f, from, to, prior2 = false) => {
         const c = document.createElement("div");
-        c.className = "thumb" + (prior2 ? " prior" : "") + (clip ? " clip" : "") + (f ? "" : " plain");
+        c.className = "thumb" + (prior2 ? " prior" : "");
         c.style.left = xOf(from) + "%";
         c.style.width = Math.max(0, xOf(to) - xOf(from)) + "%";
-        if (clip) {
-          clipEls.push({ from, to, el: c });
-        }
         thumbs.appendChild(c);
-        if (!f) {
-          return;
-        }
         const ti = document.createElement("img");
         ti.alt = "";
         ti.referrerPolicy = "no-referrer";
@@ -2852,7 +2859,12 @@ var VTCore = (() => {
         cell(f, f.ts, gap ? gap.from : next);
       });
       for (const c of watched) {
-        cell(reel.stillFor(c), c.from, c.to, false, true);
+        const d = document.createElement("div");
+        d.className = "clip-region";
+        d.style.left = xOf(c.from) + "%";
+        d.style.width = Math.max(0, xOf(c.to) - xOf(c.from)) + "%";
+        clipEls.push({ from: c.from, to: c.to, el: d });
+        thumbs.appendChild(d);
       }
       head(lastT);
     }
@@ -2871,6 +2883,11 @@ var VTCore = (() => {
       for (const x of clipEls) {
         x.el.classList.toggle("lit", !!c && x.from === c.from && x.to === c.to);
       }
+      const [a, z] = shades;
+      a.style.left = "0%";
+      a.style.width = c ? Math.max(0, xOf(c.from)) + "%" : "0%";
+      z.style.left = c ? Math.min(100, xOf(c.to)) + "%" : "100%";
+      z.style.width = c ? Math.max(0, 100 - xOf(c.to)) + "%" : "0%";
     }
     const tAt = (clientX) => {
       const r = scrub.getBoundingClientRect();
@@ -2959,7 +2976,11 @@ var VTCore = (() => {
     const titleEl = el.querySelector(".title");
     const timeEl = el.querySelector(".time");
     const b = (a) => el.querySelector(`button[data-a="${a}"]`);
-    const firstSlot = ctx.slotAt(startTs) ?? { from: startTs - ctx.step / 2, to: startTs + ctx.step / 2, ts: startTs };
+    function slotAt2(at) {
+      const sl = ctx.slotAt(at);
+      return sl && sl.frameTs !== void 0 && sl.frameTs >= sl.to ? { ...sl, to: sl.frameTs + 1 } : sl;
+    }
+    const firstSlot = slotAt2(startTs) ?? { from: startTs - ctx.step / 2, to: startTs + ctx.step / 2, ts: startTs };
     let reel = new Reel(ctx, firstSlot, start ?? void 0);
     let t = startTs;
     let playing = false;
@@ -3271,7 +3292,7 @@ var VTCore = (() => {
       run();
     }
     function toSlot(dir) {
-      const next = ctx.slotAt(dir > 0 ? slot().to : slot().from - 1);
+      const next = slotAt2(dir > 0 ? slot().to : slot().from - 1);
       if (!next || next.from === slot().from) {
         return;
       }

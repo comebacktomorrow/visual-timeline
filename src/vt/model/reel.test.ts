@@ -171,11 +171,13 @@ describe('a slot\'s video, zoomed out (M10c)', () => {
     expect(r.at(at(14))).toMatchObject({ kind: 'frame', frame: { url: 'f14' } });
   });
 
-  test('each clip\'s picture: a still taken in it; none when none was (not another time\'s)', async () => {
+  test('its pictures: every still taken in the slot, those under a clip too', async () => {
     const r = await loaded(1 / 1000, all, [{ from: at(12.5), to: at(13.5), url: 'a', fps: 25 }, { from: at(10.5), to: at(11), url: 'b', fps: 25 }]);
-    const [b, a] = r.clipSpans();
-    expect(r.stillFor(a)!.url).toBe('f13');
-    expect(r.stillFor(b)).toBeNull();
+    expect(r.watched()).toHaveLength(2);
+    // the stops leave out the still under the clip; the pictures keep it
+    expect(r.inSlot().map((f) => f.url)).not.toContain('f13');
+    expect(r.pictures(20).map((f) => f.url)).toEqual(['f13', 'f14', 'f15', 'f16', 'f17', 'f18', 'f19']);
+    expect(r.pictures(3).map((f) => f.url)).toEqual(['f13', 'f15', 'f17']);
   });
 
   /* "Play video from here": the viewer chose to watch video too long for a

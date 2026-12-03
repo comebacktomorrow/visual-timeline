@@ -50,6 +50,13 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
   const thumbs = scrub.querySelector<HTMLElement>('.thumbs')!;
   const ticks = scrub.querySelector<HTMLElement>('.ticks')!;
   const headEl = scrub.querySelector<HTMLElement>('.head')!;
+  // while video plays here: the timeline either side of the clip playing, dimmed
+  const shades = [0, 1].map(() => {
+    const d = document.createElement('div');
+    d.className = 'shade';
+    scrub.insertBefore(d, headEl);
+    return d;
+  });
   const width = () => scrub.clientWidth || 560;
   const slot = () => host.reel().slot;
   const span = () => Math.max(1, slot().to - slot().from);
@@ -104,17 +111,17 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
     }
     thumbs.textContent = '';
     if (host.style() !== 'thumbs') { head(lastT); return; }
-    const fs = reel.shown(Math.max(4, Math.floor(width() / THUMB_PX)));
-    // where a picture stops: a gap or a clip
-    const gaps = [...reel.gaps(), ...reel.watched()].sort((a, z) => a.from - z.from);
-    const cell = (f: Frame | null, from: number, to: number, prior = false, clip = false) => {
+    // the stills, those under a clip too: the clips are drawn over them, at
+    // their own times, so a still and a clip needn't line up
+    const fs = reel.pictures(Math.max(4, Math.floor(width() / THUMB_PX)));
+    // where a picture stops: a stretch without a frame
+    const gaps = reel.gaps();
+    const cell = (f: Frame, from: number, to: number, prior = false) => {
       const c = document.createElement('div');
-      c.className = 'thumb' + (prior ? ' prior' : '') + (clip ? ' clip' : '') + (f ? '' : ' plain');
+      c.className = 'thumb' + (prior ? ' prior' : '');
       c.style.left = xOf(from) + '%';
       c.style.width = Math.max(0, xOf(to) - xOf(from)) + '%';
-      if (clip) {clipEls.push({ from, to, el: c });}
       thumbs.appendChild(c);
-      if (!f) {return;}
       const ti = document.createElement('img');
       ti.alt = '';
       ti.referrerPolicy = 'no-referrer';
@@ -131,9 +138,15 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
       const gap = gaps.find((g) => g.from >= f.ts && g.from < next);
       cell(f, f.ts, gap ? gap.from : next);
     });
-    // each watched clip: a still taken in it, across its part; with none, a
-    // plain bar (not a still from another clip's time)
-    for (const c of watched) {cell(reel.stillFor(c), c.from, c.to, false, true);}
+    // each watched clip: a region over the pictures, across its part
+    for (const c of watched) {
+      const d = document.createElement('div');
+      d.className = 'clip-region';
+      d.style.left = xOf(c.from) + '%';
+      d.style.width = Math.max(0, xOf(c.to) - xOf(c.from)) + '%';
+      clipEls.push({ from: c.from, to: c.to, el: d });
+      thumbs.appendChild(d);
+    }
     head(lastT);
   }
 
@@ -150,6 +163,11 @@ export function makeScrubber(scrub: HTMLElement, host: ScrubberHost): Scrubber {
     lit = c ? { from: c.from, to: c.to } : null;
     scrub.classList.toggle('lit-clip', !!c);
     for (const x of clipEls) {x.el.classList.toggle('lit', !!c && x.from === c.from && x.to === c.to);}
+    const [a, z] = shades;
+    a.style.left = '0%';
+    a.style.width = c ? Math.max(0, xOf(c.from)) + '%' : '0%';
+    z.style.left = c ? Math.min(100, xOf(c.to)) + '%' : '100%';
+    z.style.width = c ? Math.max(0, 100 - xOf(c.to)) + '%' : '0%';
   }
 
   // the scrubber follows the mouse, as the strip does (pausing playback);

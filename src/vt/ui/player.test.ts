@@ -273,6 +273,21 @@ describe('the preview player', () => {
     expect(el.classList.contains('thumbs')).toBe(true);
   });
 
+  test('the window\'s last slot holds a frame taken on the window\'s very end, as the strip does', async () => {
+    // the strip's last slot, 10:35 to 10:37, shows the frame at 10:37
+    const last = { from: at(35), to: at(37), ts: at(36), frameTs: at(37) };
+    teardown = mountPlayer(el, fr(37), ctx({ slotAt: (t) => (t >= at(35) ? last : fiveMinuteSlots(t)) }), () => {});
+    await flush();
+    expect(hhmm()).toBe('10:37');
+    expect(el.querySelector('.stage img')!.getAttribute('src')).toBe('f37.jpg');
+    press('next-slot');
+    await flush();
+    expect(times).toEqual([]);
+    press('prev-slot');
+    await flush();
+    expect(hhmm()).toBe('10:30');
+  });
+
   describe('keys and accessibility (M6)', () => {
     const key = (target: EventTarget, k: string, extra: KeyboardEventInit = {}) =>
       target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
@@ -491,7 +506,7 @@ describe('the preview player', () => {
       expect(fps.textContent).toBe('8×');
     });
 
-    test('several clips in a slot play one after another, the next loading meanwhile; each a tick and a picture', async () => {
+    test('several clips in a slot play one after another, the next loading meanwhile; each a tick and a region over the pictures', async () => {
       noteClipLength('s1.webm', 2);
       noteClipLength('s2.webm', 2);
       const two = [{ from: at(30), to: at(32), url: 's1.webm' }, { from: at(32), to: at(35), url: 's2.webm' }];
@@ -499,7 +514,8 @@ describe('the preview player', () => {
       await flush();
       expect(el.querySelectorAll('.tick.clip-start')).toHaveLength(2);
       press('style-thumbs');
-      expect([...el.querySelectorAll('.thumb.clip img')].map((i) => i.getAttribute('src'))).toEqual(['f30.jpg', 'f32.jpg']);
+      expect(el.querySelectorAll('.clip-region')).toHaveLength(2);
+      expect([...el.querySelectorAll('.thumb img')].map((i) => i.getAttribute('src'))).toEqual(['f30.jpg', 'f31.jpg', 'f32.jpg', 'f33.jpg', 'f34.jpg']);
       const [shown, spare] = [...el.querySelectorAll('.stage video')] as HTMLVideoElement[];
       metadata(shown, 2);
       press('play');
@@ -659,17 +675,45 @@ describe('the preview player', () => {
       });
     });
 
-    test('as pictures, a clip with no still of its own is a plain bar, not another time\'s picture', async () => {
-      // stills every two minutes, a clip a minute
-      const every2 = all.filter((f) => (f.ts - T0) / MIN % 2 === 0);
-      const minutes = [30, 31, 32, 33, 34].map((m) => ({ from: at(m), to: at(m + 1), url: `p${m}.webm` }));
-      for (const c of minutes) {noteClipLength(c.url, 1);}
-      teardown = mountPlayer(el, fr(30), { ...clipCtx(minutes), fetch: async (from, to) => every2.filter((f) => f.ts >= from && f.ts <= to) }, () => {});
-      await flush();
-      press('style-thumbs');
-      const cells = [...el.querySelectorAll('.thumb.clip')];
-      expect(cells.map((c) => c.querySelector('img')?.getAttribute('src') ?? 'plain')).toEqual(['f30.jpg', 'plain', 'f32.jpg', 'plain', 'f34.jpg']);
-      expect(cells.filter((c) => c.classList.contains('plain'))).toHaveLength(2);
+    /* stills and clips needn't line up: the pictures are the stills, each
+     * running to the next, and each clip a region over them at its own times */
+    describe('as pictures, stills and clips that don\'t line up', () => {
+      const pct = (e: Element) => [parseFloat((e as HTMLElement).style.left), parseFloat((e as HTMLElement).style.width)].map((x) => Math.round(x));
+      const pictures = () => [...el.querySelectorAll('.thumb')].map((c) => [c.querySelector('img')!.getAttribute('src'), ...pct(c)]);
+      const regions = () => [...el.querySelectorAll('.clip-region')].map(pct);
+
+      test('a still every two minutes, a clip a minute: two clips over each picture', async () => {
+        const every2 = all.filter((f) => (f.ts - T0) / MIN % 2 === 0);
+        const minutes = [30, 31, 32, 33, 34].map((m) => ({ from: at(m), to: at(m + 1), url: `p${m}.webm` }));
+        for (const c of minutes) {noteClipLength(c.url, 1);}
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(minutes), fetch: async (from, to) => every2.filter((f) => f.ts >= from && f.ts <= to) }, () => {});
+        await flush();
+        press('style-thumbs');
+        expect(pictures()).toEqual([['f30.jpg', 0, 40], ['f32.jpg', 40, 40], ['f34.jpg', 80, 20]]);
+        expect(regions()).toEqual([[0, 20], [20, 20], [40, 20], [60, 20], [80, 20]]);
+      });
+
+      test('a still a minute, a clip over several: one region across the pictures, every still shown', async () => {
+        noteClipLength('across.webm', 3);
+        teardown = mountPlayer(el, fr(30), clipCtx([{ from: at(30.5), to: at(33.5), url: 'across.webm' }]), () => {});
+        await flush();
+        press('style-thumbs');
+        expect(pictures().map((p) => p[0])).toEqual(['f30.jpg', 'f31.jpg', 'f32.jpg', 'f33.jpg', 'f34.jpg']);
+        expect(regions()).toEqual([[10, 60]]);
+      });
+
+      test('video playing: the clip lit, the timeline either side of it dimmed', async () => {
+        const every2 = all.filter((f) => (f.ts - T0) / MIN % 2 === 0);
+        const minutes = [30, 31, 32, 33, 34].map((m) => ({ from: at(m), to: at(m + 1), url: `p${m}.webm` }));
+        for (const c of minutes) {noteClipLength(c.url, 1);}
+        teardown = mountPlayer(el, fr(30), { ...clipCtx(minutes), fetch: async (from, to) => every2.filter((f) => f.ts >= from && f.ts <= to) }, () => {});
+        await flush();
+        press('style-thumbs');
+        press('next');   // 10:31
+        expect(hhmm()).toBe('10:31');
+        expect([...el.querySelectorAll('.clip-region')].map((r) => r.classList.contains('lit'))).toEqual([false, true, false, false, false]);
+        expect([...el.querySelectorAll('.shade')].map(pct)).toEqual([[0, 20], [40, 60]]);
+      });
     });
 
     test('a slot of video with no stills: no ticks-or-pictures choice', async () => {

@@ -149,8 +149,16 @@ export function mountPlayer(
   const timeEl = el.querySelector<HTMLElement>('.time')!;
   const b = (a: string) => el.querySelector<HTMLButtonElement>(`button[data-a="${a}"]`)!;
 
+  /* the strip's slot at t. The strip's last slot holds a frame taken on the
+   * window's very end (its end inclusive); the player's slots end before
+   * their end, so that one reaches a millisecond further, to hold it. */
+  function slotAt(at: number): PlayerSlot | null {
+    const sl = ctx.slotAt(at);
+    return sl && sl.frameTs !== undefined && sl.frameTs >= sl.to ? { ...sl, to: sl.frameTs + 1 } : sl;
+  }
+
   /* the slot the player is in, as a reel; the playhead */
-  const firstSlot: PlayerSlot = ctx.slotAt(startTs) ?? { from: startTs - ctx.step / 2, to: startTs + ctx.step / 2, ts: startTs };
+  const firstSlot: PlayerSlot = slotAt(startTs) ?? { from: startTs - ctx.step / 2, to: startTs + ctx.step / 2, ts: startTs };
   let reel = new Reel(ctx, firstSlot, start ?? undefined);
   let t = startTs;
   let playing = false;
@@ -450,7 +458,7 @@ export function mountPlayer(
   /* the neighbouring slot: the frame the strip shows for it, and the
    * dashboard's crosshair moves to it */
   function toSlot(dir: 1 | -1): void {
-    const next = ctx.slotAt(dir > 0 ? slot().to : slot().from - 1);
+    const next = slotAt(dir > 0 ? slot().to : slot().from - 1);
     if (!next || next.from === slot().from) {return;}
     reel = new Reel(ctx, next);
     // a speed fitted to the slot is fitted to the next one; one the viewer
