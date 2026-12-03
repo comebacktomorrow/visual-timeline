@@ -22,7 +22,8 @@ import type { Frame, TimeWindow } from '../types';
  * Only the frame under the playhead loads, and the slot's frames while it
  * plays.
  * A video clip over the slot (M10c) plays over its stills: its part of the
- * slot is a plain bar on the scrubber, hovering it seeks the video, and Play
+ * slot is a plain bar on the scrubber, hovering it (stopped) or dragging it
+ * seeks the video, and Play
  * plays it (round again at the slot's end), muted unless unmuted. HD plays
  * the clip's larger version when it has one. A slot holding more video than
  * plays in a few seconds (zoomed out) is played as a slot of frames is: its
@@ -173,13 +174,20 @@ export function mountPlayer(
   let hiTimer: ReturnType<typeof setTimeout> | null = null;
   let gone = false;
 
-  /* the slot's own timeline: it follows the mouse (pausing playback), and
-   * steps with its own keys */
+  /* the slot's own timeline: stopped, it follows the mouse; playing, a
+   * press or drag moves the playhead and it plays on from there. It steps
+   * with its own keys */
+  let resume = false;
   const scrubber = makeScrubber(el.querySelector<HTMLElement>('.scrub')!, {
     reel: () => reel,
     most: () => most(),
     style: () => prefs.style,
     seekTo: (to) => { if (playing) {stop();} seek(to); },
+    playing: () => playing,
+    hold: (on) => {
+      if (on) { resume = playing; return; }
+      if (resume && !gone) { resume = false; play(); }
+    },
     step: (dir) => act(dir > 0 ? 'next' : 'prev'),
   });
   /* how many of the slot's frames it shows: the same in either style */
@@ -205,6 +213,7 @@ export function mountPlayer(
     const can = reel.playable(most());
     b('play').disabled = !can;
     b('play').title = !can ? 'One frame in this slot: nothing to play' : playing ? 'Pause (Space)' : 'Play this slot (Space)';
+    b('play').setAttribute('aria-label', b('play').title);
     b('prev').disabled = b('next').disabled = n < 2;
     el.classList.toggle('thumbs', prefs.style === 'thumbs');
     reel.capacity = most();

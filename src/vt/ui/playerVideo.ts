@@ -125,10 +125,15 @@ export function makePlayerVideo(host: PlayerVideoHost): PlayerVideo {
       if (vidClip && pendingT !== null && v.duration > 0) {v.currentTime = videoTime(vidClip, pendingT, v.duration);}
       pendingT = null;
     });
-    // a picture once its first frame is in, until its source changes (a
-    // seek drops readyState too, but the last picture stays up)
+    // a picture once a frame at its position is in, until its source
+    // changes (a later seek drops readyState too, but the last picture
+    // stays up). Not loadeddata alone: Chromium fires it for the frame at
+    // 0 s while the first seek (to the playhead) is under way, before
+    // anything is drawn, so the still hid behind a black video while a
+    // long file loaded up to the playhead
+    const drawn = () => { if (!v.seeking && v.readyState >= 2) {v.dataset.pic = '1';} };
     v.addEventListener('loadstart', () => { delete v.dataset.pic; });
-    v.addEventListener('loadeddata', () => { v.dataset.pic = '1'; });
+    for (const e of ['loadeddata', 'seeked', 'playing']) {v.addEventListener(e, drawn);}
     for (const e of ['waiting', 'seeking', 'loadstart']) {v.addEventListener(e, () => { if (v === video) { picture(); waitFor(v.readyState < 3); } });}
     for (const e of ['loadeddata', 'canplay', 'playing', 'seeked']) {v.addEventListener(e, () => { if (v === video) { picture(); waitFor(v.readyState < 3 && v.seeking); } });}
     // a larger version that won't play: the smaller one

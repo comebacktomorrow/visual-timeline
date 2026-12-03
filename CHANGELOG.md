@@ -43,7 +43,9 @@ submission. 2.0.0 follows with the same notes.
   slot's own timeline: the frames the slot holds, at their true times, as
   ticks or small pictures, over its offline, no-data and pause stretches.
   Hover, drag, ‹ › and ▶ stay within the slot (the dashboard's crosshair
-  stays still; playing stops on a gap to show its reason); ‹‹ ›› move to the
+  stays still; playing stops on a gap to show its reason). While it plays, a
+  mouse passing over the timeline leaves it playing; a press or drag moves
+  the playhead, and it plays on from there. ‹‹ ›› move to the
   next slot, and Zoom sets the dashboard's range to the slot. The popup
   takes the camera's shape.
 - **The hover flipbook** (M10). Resting the cursor on a slot that holds
