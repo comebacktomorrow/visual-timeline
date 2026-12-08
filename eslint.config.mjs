@@ -33,8 +33,7 @@ export default defineConfig([
       'playwright/.auth/',
       '**/.idea',
       '**/.eslintcache',
-      'web/vt-core.js',        // esbuild artifact (committed for worker asset deploys)
-      'worker/.wrangler/',     // wrangler dev scratch
+      'perf/vt-core.js',       // npm run build:web output (gitignored)
     ],
   },
   ...baseConfig,

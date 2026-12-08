@@ -174,7 +174,8 @@ every**: a frame missing past it is then drawn red, as offline. A panel's
 
 Both are optional: with one size, it's used for the strips and the preview. The
 data source never resizes images. Producing a small size is your pipeline's
-job: the uploader can post both (as `selfhost/snapshot-uploader.sh` does), a
+job: the uploader can post both (as the backend repository's
+`selfhost/snapshot-uploader.sh` does), a
 bucket event can trigger a small resize job, or an on-the-fly resizer (imgproxy,
 imagor, thumbor, nginx `image_filter`, Cloudflare Image Transformations) can sit
 in front of the folder. Full-size images work, but cost bandwidth and browser

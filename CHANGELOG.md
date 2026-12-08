@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The reference backend, standalone viewer and self-host stack moved to
+  [comebacktomorrow/visual-timeline-backend](https://github.com/comebacktomorrow/visual-timeline-backend)
+  (the `worker/`, `web/` and `selfhost/` folders, and `docs/API.md`,
+  `docs/VIEWER.md`, `docs/INFINITY.md`). The plugin itself is unchanged.
+  `npm run build:web` still bundles the core, now into `perf/vt-core.js`
+  (gitignored) for the scrub benchmark.
+
 ## 2.0.0-rc.1 (2026-12-02)
 
 The 2.0 pre-release: for trying on a real Grafana before the catalog
@@ -227,7 +236,7 @@ submission. 2.0.0 follows with the same notes.
   and `sources=` for a Host variable) as rows of site, source, time and
   image URL, each source at its own cadence or a multiple of it, within a
   shared scan budget. One Infinity query then feeds a whole panel:
-  [docs/INFINITY.md](docs/INFINITY.md) has the data source, the query and
+  [docs/INFINITY.md](https://github.com/comebacktomorrow/visual-timeline-backend/blob/main/docs/INFINITY.md) has the data source, the query and
   the Site and Host variables. Single-source rows now carry `site` too.
 - **Moving 1.x dashboards:** [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md).
 - **Self-hosting reads the backend through Infinity.** The stack installs

@@ -90,7 +90,8 @@ anything else.
 ## Checked by hand
 
 **Infinity** (JSON, CSV and XML APIs), reading the reference worker on the
-self-hosted stack, as [INFINITY.md](INFINITY.md) describes. Not in CI: the
+self-hosted stack, as the backend repository's
+[INFINITY.md](https://github.com/comebacktomorrow/visual-timeline-backend/blob/main/docs/INFINITY.md) describes. Not in CI: the
 test stack doesn't install it.
 
 ## Should work, not tested

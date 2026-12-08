@@ -8,8 +8,6 @@ use it, see the [README](README.md).
 
 ## What's in the repository
 
-Three frontends, one small HTTP contract ([docs/API.md](docs/API.md)):
-
 - `src/` — the **Grafana app plugin**, which bundles two nested plugins:
   - the **panel**, which draws the timeline and multiview grid;
   - the **Visual Timeline data source**, frontend-only, which answers panel
@@ -24,19 +22,16 @@ Three frontends, one small HTTP contract ([docs/API.md](docs/API.md)):
   The panel reads frames from any data source whose rows have a time, an
   image and a host (`src/shared/frameRecords.ts`, #126).
 
-- `web/app.html` and `web/index.html` — the **standalone app** and
-  **embeddable viewer**, the same timeline outside Grafana
-  ([docs/VIEWER.md](docs/VIEWER.md)).
-- `web/sim.html` — a **fleet simulator** that uploads canvas-rendered frames,
-  for realistic data with no hardware.
+The panel renders with a framework-free core (`src/vt/`, entry point
+`src/core.ts`).
 
-The panel, the app and the embed all render with the same framework-free core
-(`src/vt/`).
-
-`worker/` is the reference backend: a single-file Cloudflare Worker over R2
-([worker/README.md](worker/README.md) covers running and deploying it). The
-panel binds to the API contract, not to this backend; implement
-`docs/API.md` with anything.
+The reference backend (a Cloudflare Worker over R2, or self-hosted), the
+standalone viewer and the fleet simulator live in their own repository,
+[comebacktomorrow/visual-timeline-backend](https://github.com/comebacktomorrow/visual-timeline-backend). The viewer
+draws with this repository's core: it carries `src/core.ts` bundled as
+`vt-core.js`, pinned to a release of this plugin, so a core change reaches
+it when that repository moves its pin. The plugin reads the backend through
+Infinity like any other source, and doesn't depend on it.
 
 For what the panel does and how users set it up, the [README](README.md) is
 the source of truth: it is also the plugin's page in the Grafana catalog.
@@ -48,18 +43,13 @@ the source of truth: it is also the plugin's page in the Grafana catalog.
 | `src/`                                                        | Grafana app plugin source (create-plugin scaffold; `npm run build` → `dist/`): `plugin.json` + `module.tsx` are the app                                                                                                             |
 | `src/panel/`                                                  | the nested panel (`savvycocoa1919-visualtimeline-panel`, an id dashboards depend on: never change it)                                                                                                                               |
 | `src/datasource/`                                             | the nested data source (`savvycocoa1919-visualtimeline-datasource`): its connections (`folder/`: HTTP folder; demo data), config page, health check, variables                                                                      |
-| `src/core.ts`, `src/vt/`, `src/theme.ts`, `src/shared/`       | shared code: the framework-free timeline core (`src/vt/`, typed modules with no React or Grafana imports; `src/core.ts` is its entry point and only re-exports, also built into `web/vt-core.js`), the theme mapping, frame records |
+| `src/core.ts`, `src/vt/`, `src/theme.ts`, `src/shared/`       | shared code: the framework-free timeline core (`src/vt/`, typed modules with no React or Grafana imports; `src/core.ts` is its entry point and only re-exports; `npm run build:web` bundles it), the theme mapping, frame records   |
 | `webpack.config.ts`                                           | extends the scaffold's webpack config (copies the nested plugins' logos)                                                                                                                                                            |
 | `tests/`                                                      | Playwright e2e specs; `tests/folder-fixture/` is the frames the dev stack serves (nginx, PostgreSQL, Loki)                                                                                                                          |
-| `web/`                                                        | standalone app, embeddable viewer, fleet simulator                                                                                                                                                                                  |
-| `worker/`                                                     | Cloudflare Worker + R2 reference backend ([worker/README.md](worker/README.md))                                                                                                                                                     |
-| `selfhost/`                                                   | self-hosted stack: Docker Compose for the backend (the worker on workerd) and Grafana, plus a camera snapshot uploader ([selfhost/README.md](selfhost/README.md))                                                                   |
 | `demo/`                                                       | zero-setup Grafana demo (`docker compose -f demo/docker-compose.yml up`)                                                                                                                                                            |
 | `grafana/`                                                    | provisioning for the Grafana demo                                                                                                                                                                                                   |
-| `docs/API.md`                                                 | the reference worker's API + curl examples                                                                                                                                                                                          |
-| `docs/FOLDERS.md`, `docs/DATA-SOURCES.md`, `docs/INFINITY.md` | reading frames: from a web folder or bucket, from existing data sources, and from the worker through Infinity                                                                                                                       |
+| `docs/FOLDERS.md`, `docs/DATA-SOURCES.md`                     | reading frames: from a web folder or bucket, and from existing data sources                                                                                                                                                         |
 | `docs/MIGRATING-2.0.md`                                       | moving 1.x dashboards                                                                                                                                                                                                               |
-| `docs/VIEWER.md`                                              | the standalone app and embed, and their URL parameters                                                                                                                                                                              |
 | `docs/SUBMISSION.md`                                          | the Grafana catalog submission checklist                                                                                                                                                                                            |
 | `docs/UPSTREAM-UPDATES.md`                                    | runbook for Dependabot, scaffold and security updates                                                                                                                                                                               |
 | `docs/TIME_AXIS_PROPOSAL.md`                                  | design record for the Grafana-matching time axis                                                                                                                                                                                    |
@@ -85,17 +75,14 @@ the source of truth: it is also the plugin's page in the Grafana catalog.
 - `npm run e2e` runs the Playwright suite against the dev Grafana.
 - `npm run test:ci` runs the unit tests, `npm run typecheck` and
   `npm run lint` check types and style.
-- The fleet simulator (`worker/` + `sim.html`) gives you realistic data with
-  no hardware.
-- `cd worker && npm test` runs the reference worker's contract tests (no
-  Cloudflare account needed).
-- The standalone app and embeddable viewer (`web/`) load `web/vt-core.js`,
-  which is built from `src/core.ts` with `npm run build:web`. Commit the
-  rebuilt file when you change `src/core.ts` or anything under `src/vt/` (the `project-checks` workflow fails on drift).
+- `npm run build:web` bundles `src/core.ts` as the `VTCore` global into
+  `perf/vt-core.js` (gitignored), for the scrub benchmark. The backend
+  repository's standalone viewer builds the same bundle from a release of
+  this one.
 - `src/core.snapshot.test.ts` snapshots the core's exports, the `VTCore`
   global and the rendered demo DOM. A change there is either a mistake or a
   deliberate change to output; for the latter, update with
-  `npx jest -u src/core.snapshot.test.ts` (after `npm run build:web`) and
+  `npx jest -u src/core.snapshot.test.ts` (it bundles the core itself) and
   review the snapshot diff in the same PR.
 - `npm run bench:scrub` measures what a cursor move costs with 20 sources;
   see [perf/README.md](perf/README.md) for options and the baseline.

@@ -4,7 +4,7 @@ Measures what one cursor move costs as the number of sources grows. It's the
 baseline for splitting `src/core.ts` and for the scrub-path work in #64.
 
 ```bash
-npm run bench:scrub                        # build web/vt-core.js, then 20 sources, timeline, 1x and 4x CPU
+npm run bench:scrub                        # build perf/vt-core.js, then 20 sources, timeline, 1x and 4x CPU
 node perf/scrub-bench.mjs --sources 40 --mode grid --cpu 1,4,6 --runs 5 --json out.json
 ```
 
@@ -14,7 +14,8 @@ of CPU throttling rates, default `1,4`), `--moves` (default 240), `--runs`
 sweep crosses many frame/gap boundaries), `--json <file>`. Set `BENCH_CHROMIUM` to use a
 Chromium other than Playwright's own.
 
-`harness.html` loads the built `web/vt-core.js` and mounts the panel on a
+`harness.html` loads the built `perf/vt-core.js` (gitignored; `npm run
+build:web` writes it) and mounts the panel on a
 fixed past window with a synthetic frames API passed in as `cfg.apiFetch`, so
 no network or worker is involved. Most sources run at 60 s, every fourth at
 30 s; one has an outage and one a declared pause.
