@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from 'fs';
+import { execFileSync } from 'child_process';
 import { join } from 'path';
 import * as core from './core';
 
@@ -13,9 +13,15 @@ describe('public surface', () => {
     expect(Object.keys(core).sort()).toMatchSnapshot();
   });
 
-  test('the VTCore global built into web/vt-core.js', () => {
-    // the standalone app and the embed only see this bundle (npm run build:web)
-    const src = readFileSync(join(__dirname, '..', 'web', 'vt-core.js'), 'utf8');
+  test('the VTCore global npm run build:web bundles', () => {
+    // the standalone viewer (in the backend repository) only sees this
+    // bundle: build:web's command, written to stdout instead of a file
+    const root = join(__dirname, '..');
+    const src = execFileSync(
+      join(root, 'node_modules', '.bin', 'esbuild'),
+      ['src/core.ts', '--bundle', '--format=iife', '--global-name=VTCore', '--log-level=error'],
+      { cwd: root, encoding: 'utf8' }
+    );
     const VTCore = new Function(`${src}\nreturn VTCore;`)();
     expect(Object.keys(VTCore).sort()).toMatchSnapshot();
   });

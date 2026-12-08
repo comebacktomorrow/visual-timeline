@@ -171,7 +171,7 @@ offers one):
      - Filtering: the Site and Host dropdowns, the Filters bar, or a click on a host, site or tag chip in a panel header (also reachable with Tab and Enter).
      - Panel options: Display mode, Frame fields (which fields are the time, image, host, video and so on), Expected cadence, Hold frames without a promise, Frame width, Scrubber style, Speed up video to fit, Mark video on the strip, Header chips and Chip click, Thumbnail times, Image fit.
 
-  docs/DATA-SOURCES.md, docs/FOLDERS.md and docs/INFINITY.md in the repository have the recipes. The repository's demo/ stack also has two dashboards on live public data (USGS river cameras, NASA's Sun); they need internet access and aren't part of the provisioned test environment.
+  docs/DATA-SOURCES.md and docs/FOLDERS.md in the repository, and docs/INFINITY.md in comebacktomorrow/visual-timeline-backend, have the recipes. The repository's demo/ stack also has two dashboards on live public data (USGS river cameras, NASA's Sun); they need internet access and aren't part of the provisioned test environment.
   ```
 
 ## 4. After approval

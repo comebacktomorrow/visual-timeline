@@ -1,14 +1,14 @@
 import { createDataFrame, createTheme, FieldType } from '@grafana/data';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 
 import { reasonDisplay, REASON_STYLES } from '../vt/backends/reasons';
 import { stateDisplay } from './hostState';
 import { pauseStateMappings } from './sources';
 
-/* Our pause reasons are defined once (REASON_STYLES). These keep the three
+/* Our pause reasons are defined once (REASON_STYLES). This keeps two of the
  * places that show them from drifting apart: our data source's value
- * mappings in Grafana, the standalone viewer, and the self-hosted dashboard. */
+ * mappings in Grafana, and the standalone viewer. (The third, the self-hosted
+ * dashboard, moved to comebacktomorrow/visual-timeline-backend, so its
+ * mappings are no longer checked against these.) */
 
 const theme = createTheme();   // dark, the standalone viewer's colours
 
@@ -23,14 +23,5 @@ test('every reason looks the same in Grafana (value mappings) and in the standal
       const standalone = reasonDisplay(reason, intended);
       expect([value, grafana.label, grafana.color?.toUpperCase()]).toEqual([value, standalone.label, standalone.color?.toUpperCase()]);
     }
-  }
-});
-
-test('the self-hosted dashboard carries exactly our default mappings', () => {
-  const dash = JSON.parse(readFileSync(join(__dirname, '../../selfhost/grafana/dashboards/visual-timeline.json'), 'utf8'));
-  const expected = JSON.parse(JSON.stringify(pauseStateMappings()));
-  for (const panel of dash.panels) {
-    const override = panel.fieldConfig.overrides.find((o: any) => o.matcher.options === 'state');
-    expect(override.properties.find((p: any) => p.id === 'mappings').value).toEqual(expected);
   }
 });

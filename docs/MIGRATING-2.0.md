@@ -12,10 +12,15 @@ working as they are.
 
 ## Reading the reference worker
 
+The worker, its docs and the self-hosted stack now live in
+[comebacktomorrow/visual-timeline-backend](https://github.com/comebacktomorrow/visual-timeline-backend);
+INFINITY.md below is
+[its docs/INFINITY.md](https://github.com/comebacktomorrow/visual-timeline-backend/blob/main/docs/INFINITY.md).
+
 1. Install the
    [Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/)
    data source and add one for the worker, with the same viewer token the
-   1.x data source held: [INFINITY.md](INFINITY.md), "The data source".
+   1.x data source held: [INFINITY.md](https://github.com/comebacktomorrow/visual-timeline-backend/blob/main/docs/INFINITY.md), "The data source".
 2. In each Visual Timeline panel, switch the query to the Infinity data
    source with the frames query from INFINITY.md, "The frames query".
 3. Replace the Site and Host variables with the Infinity ones from
@@ -42,8 +47,12 @@ offer one.
 
 ## The self-hosted stack
 
-`selfhost/` provisions Infinity and a Visual Timeline worker data source
-itself, removes the 1.x data source, and replaces the starter dashboard.
-Pull, then `docker compose -f selfhost/docker-compose.yml up -d --build`.
+The backend repository's `selfhost/` provisions Infinity and a Visual
+Timeline worker data source itself, removes the 1.x data source, and replaces
+the starter dashboard. It used to be in this repository: clone
+[visual-timeline-backend](https://github.com/comebacktomorrow/visual-timeline-backend), copy `selfhost/.env` (and
+`cameras.json`) across, then
+`docker compose -f selfhost/docker-compose.yml up -d --build` there (its
+selfhost README, "Update", has the details).
 Frames are kept. A copy of the old dashboard saved under another name stays
 on the removed data source; move its panels as above.

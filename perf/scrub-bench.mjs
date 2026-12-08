@@ -3,7 +3,7 @@
 //   npm run bench:scrub                      # 20 sources, timeline, 1x and 4x CPU
 //   node perf/scrub-bench.mjs --sources 40 --mode grid --cpu 1,4,6 --json out.json
 //
-// Loads perf/harness.html (the built web/vt-core.js plus a synthetic frames
+// Loads perf/harness.html (the built perf/vt-core.js plus a synthetic frames
 // API) in Chromium and measures two paths:
 //  - hover: real mouse moves across a strip, as a viewer scrubbing;
 //  - sync:  setExternalCursor calls, as the shared crosshair from another panel.

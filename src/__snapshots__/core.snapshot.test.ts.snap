@@ -47,7 +47,7 @@ exports[`public surface core.ts exports 1`] = `
 ]
 `;
 
-exports[`public surface the VTCore global built into web/vt-core.js 1`] = `
+exports[`public surface the VTCore global npm run build:web bundles 1`] = `
 [
   "ApiError",
   "KTL_VAR_DEFAULTS",

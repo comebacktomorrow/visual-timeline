@@ -308,7 +308,8 @@ state** (rows of time, host and a `state` field, labelled and coloured by its
 value mappings; set **Pauses frames** on the field for states during which a
 host sends nothing), and a **host table** (rows of host and its details, with
 no image or state, so hosts that sent no frames still show). The details are in
-[docs/INFINITY.md](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/INFINITY.md),
+the backend repository's
+[docs/INFINITY.md](https://github.com/comebacktomorrow/visual-timeline-backend/blob/main/docs/INFINITY.md),
 whose recipes work for any data source. The provisioned dashboard **Visual Timeline — any data
 source** shows a timeline and a grid drawn from TestData CSV rows.
 
@@ -413,26 +414,17 @@ frames with `https://` URLs do too.
 
 ## The reference backend
 
-The repository includes a reference backend for your own images, in
-[`worker/`](https://github.com/comebacktomorrow/visual-timeline/tree/main/worker):
-a single-file Cloudflare Worker over R2, with cadence-aligned storage,
-immutable frame caching, per-site upload tokens, and private-by-default reads
-(viewer token plus signed, expiring image URLs). Its README covers running it
-locally with a simulated fleet, and deploying it to Cloudflare. Its HTTP API,
-with curl examples, is in
-[docs/API.md](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/API.md).
-Uploaders are simple: capture, POST a JPEG on the cadence grid, and on failure
-drop the frame and move on.
-
-In Grafana, read it through the Infinity data source, which keeps the viewer
-token on Grafana's server: one query per panel returns every host's frames as
-rows, and the panel draws them. The settings, the query and Site and Host
-variables are in
-[docs/INFINITY.md](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/INFINITY.md). The images load straight from the worker into
-the viewer's browser, never through Grafana, because an `<img>` tag can't carry
-a token, so a worker that requires a viewer token must sign its image URLs
-(`IMG_SIGN_KEY`). Version 1.x read it through the Visual Timeline data
-source's own API mode, which 2.0 removes: to move 1.x dashboards, see
+A reference backend for your own images lives in its own repository,
+[comebacktomorrow/visual-timeline-backend](https://github.com/comebacktomorrow/visual-timeline-backend):
+a single-file Cloudflare Worker over R2 (or the same code self-hosted with
+Docker Compose), with per-site upload tokens and private-by-default reads.
+Uploaders are simple: capture, POST a JPEG on the cadence grid, and on
+failure drop the frame and move on. Grafana reads it through the Infinity
+data source like any other source; its
+[docs/INFINITY.md](https://github.com/comebacktomorrow/visual-timeline-backend/blob/main/docs/INFINITY.md)
+has the data source, the query and the Site and Host variables. Version 1.x
+read it through the Visual Timeline data source's own API mode, which 2.0
+removes: to move 1.x dashboards, see
 [docs/MIGRATING-2.0.md](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/MIGRATING-2.0.md).
 
 ## Panel options
@@ -461,27 +453,13 @@ set how it draws them.
 | **Thumbnail times**               | Dashboard time, or Host local time: a host that declares a time zone shows its frame times in that zone, marked with the offset, e.g. `07:31:00 (+3h)`. The axis and crosshair stay in dashboard time.                      |
 | **Image fit**                     | Fit letterboxes the whole frame; Fill crops to cover. Never stretches.                                                                                                                                                      |
 
-## Self-hosting (experimental)
+## Self-hosting and the standalone viewer
 
-The whole stack also runs on your own hardware, from one Docker Compose file:
-the reference backend (the same worker code, on workerd, Cloudflare's
-open-source Workers runtime, with frames on a Docker volume) and a Grafana with
-the plugin and a ready data source. Frames stay on your network, with no cloud
-account. A small script uploads IP camera snapshots, so it suits a home lab
-watching its cameras, kiosks or dashboards. It is experimental: it works,
-but it may change between releases. See
-[selfhost/README.md](https://github.com/comebacktomorrow/visual-timeline/blob/main/selfhost/README.md).
-
-## Without Grafana: the standalone viewer
-
-The reference worker also serves the timeline as two plain web pages: a
-standalone app (`app.html`) with its own site filter, time-range picker and
-timeline/grid modes, and an embeddable timeline (`index.html`) for an iframe.
-Their state lives in the URL, and they accept Grafana's dashboard-link
-parameters, so a dashboard link can open the viewer on the same sites and time
-range. That's useful where the plugin can't be installed. The URL parameters
-are in
-[docs/VIEWER.md](https://github.com/comebacktomorrow/visual-timeline/blob/main/docs/VIEWER.md).
+The backend repository also has a self-hosted stack (the backend and a
+Grafana with this plugin, in one Docker Compose file, experimental) and a
+standalone viewer: the same timeline as plain web pages, for where the plugin
+can't be installed. See
+[visual-timeline-backend](https://github.com/comebacktomorrow/visual-timeline-backend#readme).
 
 ## Requirements
 
