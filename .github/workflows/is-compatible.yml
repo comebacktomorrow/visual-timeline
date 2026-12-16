@@ -49,7 +49,7 @@ jobs:
       # through nightly) is what proves compatibility; read this log when it
       # flags something new.
       - name: Compatibility check
-        uses: grafana/plugin-actions/is-compatible@is-compatible/v1.1.0
+        uses: grafana/plugin-actions/is-compatible@is-compatible/v1.1.1
         with:
           module: ${{ matrix.module }}
           comment-pr: 'no'
